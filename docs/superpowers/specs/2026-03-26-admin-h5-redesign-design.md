@@ -30,7 +30,7 @@
 
 ### 2.1 CSS Token 系统（`base.css`）
 
-在 `:root` 中引入以下变量，所有组件和 `App.vue` 中的硬编码色值全部替换为变量引用：
+在 `:root` 中引入以下变量。现有 `base.css` 中所有硬编码色值（包括带 `!important` 的规则）均**替换**为变量引用，不是叠加：即将原有 `!important` 规则改写为使用变量的等价规则，保留必要的 `!important`。不存在新旧规则并存的情况。
 
 ```css
 :root {
@@ -121,21 +121,31 @@
 - 关闭 `×` 图标：hover 时 `background: #fee2e2; color: var(--danger)`，`border-radius: 50%`
 - 右键菜单：关闭当前 / 关闭其他 / 关闭全部（样式同 dropdown，`var(--shadow-dropdown)`）
 
-### 2.5 按钮（`base.css` 全局 `[class*='admin-'] button`）
+### 2.5 按钮（`base.css` 全局）
+
+现有 `base.css` 中 `[class*='admin-'] button` 以及 `button[class*='--primary']` 等选择器的规则全部改写为使用 CSS 变量（原有 `!important` 保留）：
 
 | 类型 | 样式 |
 |---|---|
-| Primary | `background: var(--primary-gradient)`，`border: none`，`box-shadow: var(--primary-shadow)`，hover `translateY(-1px)` + shadow 加深 |
-| Default | 白底 + `var(--border)` 描边，hover 字色变 `var(--primary)`，border 色变 `var(--primary)` |
-| Danger | `background: linear-gradient(135deg, #ef4444, #dc2626)`，hover 同 primary |
-| 所有按钮 | `border-radius: var(--radius-sm)`，`transition: all 0.15s ease`，`font-weight: 500` |
+| Primary（`[data-primary='true']`、`[type='submit']`、`[class*='--primary']`） | `background: var(--primary-gradient) !important`，`border: none`，`box-shadow: var(--primary-shadow)`，hover `translateY(-1px)` + shadow 加深 |
+| Default（其余 `[class*='admin-'] button`） | 白底 + `var(--border)` 描边，hover 字色变 `var(--primary)`，border 色变 `var(--primary)` |
+| Danger（`[class*='--danger']`） | `background: linear-gradient(135deg, #ef4444, #dc2626)`，hover 同 primary |
+| 所有按钮 | `border-radius: var(--radius-sm)`，`transition: all 0.15s ease`，`font-weight: 500`，`min-height: 34px` |
 
 ### 2.6 卡片与内容区（`base.css` 全局）
 
 - 内容区背景 `var(--content-bg)`，padding `20px 24px`
-- 卡片：`background: var(--card-bg)`，`box-shadow: var(--shadow-card)`，`border-radius: var(--radius-md)`，去掉 border 改用阴影
+- 卡片（`[class*='admin-'][class*='__panel']`、`[class*='admin-'][class*='__card']`、`[class*='admin-'][class*='__section']` 等）：`background: var(--card-bg) !important`，`box-shadow: var(--shadow-card) !important`，`border-radius: var(--radius-md) !important`，移除 border 改用阴影
 - 列表表头行：`background: #fafbff`，`font-weight: 500`，`color: var(--text-primary)`
-- 分页组件（`AdminPagination.vue`）：页码按钮改为 `border-radius: var(--radius-sm)`，激活页用 `var(--primary)` 背景
+
+### 2.7 分页组件（`AdminPagination.vue`）
+
+现有标记结构：`.admin-pagination` 包含 `.admin-pagination__meta`（统计文字）和 `.admin-pagination__actions`（按钮区）。按钮区包含 `<button>上一页</button>`、`<span>第 N / M 页</span>`、`<button>下一页</button>` 以及 `<select>` 每页条数。
+
+改动：
+- 上一页 / 下一页按钮：`border-radius: var(--radius-sm)`，尺寸 `32px × 32px`，hover 边框色 `var(--primary)`
+- 当前页数 `<span>`：`color: var(--primary); font-weight: 600`
+- `<select>`：`border: 1px solid var(--border)`，`border-radius: var(--radius-sm)`，focus 时 border 变 `var(--primary)`
 
 ---
 
@@ -150,52 +160,54 @@ frontend/src/components/TypewriterPanel.vue
 frontend/src/constants/typewriter.ts        (新目录 constants/)
 ```
 
-### 3.2 `useTypewriter.ts`
+### 3.2 `useTypewriter.ts` — 最终接口
+
+`useTypewriter` 不维护 `displayedText` ref，改为回调驱动，调用方自行维护显示变量：
 
 ```ts
 interface TypewriterHandle {
-  displayedText: Ref<string>
-  type(text: string): Promise<void>   // 逐字打出，打完 resolve
-  clear(): void                        // 立即清空
-  cancel(): void                       // 取消进行中的打字
+  type(text: string, onChar: (char: string) => void, onDone?: () => void): Promise<void>
+  cancel(): void    // 取消进行中的打字，静默 resolve 当前 Promise
   isTyping: Ref<boolean>
 }
 
 function useTypewriter(speedMs = 25): TypewriterHandle
 ```
 
-- 内部用 `setTimeout` 链驱动，每次 append 一个字符
-- `cancel()` 设置内部取消 flag，当前 setTimeout 回调检查 flag 后停止
-- 不抛出 Promise rejection，取消时静默 resolve
+**实现要点：**
+- 内部用 `setTimeout` 链驱动，每次 `onChar(char)` 后等待 `speedMs` ms 再处理下一个字符
+- `cancel()` 设置内部取消 flag；下一个 setTimeout 回调检查 flag 后停止，`Promise` 静默 resolve
+- **`speedMs === 0` 快速路径：** 同步逐字调用 `onChar`（即 `for` 循环），然后调用 `onDone`，立即 resolve Promise。`cancel()` 在 `speedMs === 0` 时是无操作（writing is already synchronously complete）
 
-### 3.3 `useTypingQueue.ts`
+### 3.3 `useTypingQueue.ts` — 最终接口
 
 ```ts
 interface TypingTask {
   text: string
-  target: Ref<string>     // 写入到哪个 ref
-  speedMs?: number
+  onChar: (char: string) => void   // 每打一个字符回调一次
+  speedMs?: number                  // 未提供时使用 useTypewriter 默认值
   onDone?: () => void
 }
 
 interface TypingQueueHandle {
   enqueue(task: TypingTask): void
-  flush(): void           // 清空队列 + 取消当前打字
+  flush(): void            // 清空队列 + 取消当前打字任务（不清空调用方的显示变量）
   isRunning: Ref<boolean>
 }
 
 function useTypingQueue(): TypingQueueHandle
 ```
 
-- 内部维护 `tasks: TypingTask[]`，串行执行
-- `flush()` 同时清空队列和取消进行中任务，各 target ref 保持当前已打出的文字（不强制清空，由调用方决定是否 clear）
+- 内部维护 `tasks: TypingTask[]`，串行执行（当前任务 Promise resolve 后取下一个）
+- `flush()` 清空 `tasks` 并对当前任务调用 `cancel()`
+- 调用方在 `flush()` 后负责显式重置自己的显示变量（见 3.5）
 
 ### 3.4 `TypewriterPanel.vue`
 
-Props: `label: string`，`text: string`（绑定 `displayedText`），`tone?: 'question' | 'answer'`，`done?: boolean`
+Props: `label: string`，`text: string`，`tone?: 'question' | 'answer'`，`done?: boolean`（默认 `false`）
 
 ```html
-<section class="typewriter-panel" :data-tone="tone">
+<section class="typewriter-panel" :data-tone="tone ?? 'question'">
   <div class="typewriter-panel__label">{{ label }}</div>
   <div class="typewriter-panel__content">
     {{ text }}<span class="typewriter-panel__cursor" :class="{ 'is-done': done }">▋</span>
@@ -210,110 +222,120 @@ Props: `label: string`，`text: string`（绑定 `displayedText`），`tone?: 'q
 
 **新增响应式变量：**
 ```ts
-// 每个 Ref<string> 独立实例，供 useTypingQueue 的 target 字段直接使用
 const stemDisplay     = ref('')
-const optionDisplays  = ref<string[]>([])   // reactive 数组，索引 i 对应第 i 个选项的已打出文字
-const optionDone      = ref<boolean[]>([])  // 每个选项打字完成标志，供 TypewriterPanel :done 绑定
+const optionDisplays  = ref<string[]>([])   // index i = 第 i 个选项已打出的文字
+const optionDone      = ref<boolean[]>([])  // index i = 第 i 个选项是否打字完成
 const answerDisplay   = ref('')
 const analysisDisplay = ref('')
 const cursorDone      = reactive({ stem: false, answer: false, analysis: false })
+
+const queue = useTypingQueue()
 ```
 
-> **关于 optionDisplays 的实现方式：** 选项数量在 `question_meta` 时未知，在 SSE 结束后才确定。
-> 实现时用 `optionDisplays.value[i]` 配合 `useTypewriter` 各自独立实例来驱动，
-> `useTypingQueue` 的 `TypingTask.target` 接收 `Ref<string>`；
-> 对每个选项 i 创建一个局部 `ref<string>` 并同时写入 `optionDisplays.value[i]`：
-> ```ts
-> // SSE 结束后
-> question.value.options.forEach((opt, i) => {
->   optionDisplays.value[i] = ''
->   optionDone.value[i] = false
->   const optRef = toRef(optionDisplays.value, i)  // 不可行，见下注
->   // 实际：在 onDone 回调里写 optionDisplays.value[i] = 全量文字；
->   // useTypingQueue 内部逐字 append 到局部 ref，onDone 时同步到数组
-> })
-> ```
-> **简化方案（推荐实现）：** `useTypingQueue` 的 `TypingTask` 改为接收
-> `onChar(char: string) => void` 回调而非 `target: Ref<string>`，
-> H5TrialView 在回调里直接 `optionDisplays.value[i] += char`。
-> 这样避免了 reactive 数组元素的 ref 包装问题。
+**队列触发时机：** "SSE stream 结束"即 `await streamCurrentQuestion(...)` 正常返回后（现有代码在 for-retry 循环中 await 此调用，return 即为 complete 信号）。入队代码放在 `await streamCurrentQuestion(...)` 语句之后、同一 try 块内。
 
-**更新后的 TypingTask 接口（修正）：**
+**收题流程：**
+
 ```ts
-interface TypingTask {
-  text: string
-  onChar: (char: string) => void   // 每打一个字符回调
-  speedMs?: number
-  onDone?: () => void
+// 1. question_meta 到来时
+function applyQuestionMeta(meta: QuestionMeta) {
+  queue.flush()
+  stemDisplay.value = ''
+  optionDisplays.value = []
+  optionDone.value = []
+  cursorDone.stem = false
+  // ... 其余现有初始化逻辑不变
 }
+
+// 2. await streamCurrentQuestion(...) 正常返回后
+queue.enqueue({
+  text: streamState.questionText,
+  onChar: (c) => { stemDisplay.value += c },
+  onDone: () => { cursorDone.stem = true },
+})
+question.value?.options.forEach((opt, i) => {
+  optionDisplays.value.push('')
+  optionDone.value.push(false)
+  queue.enqueue({
+    text: opt.key + '  ' + opt.text,
+    speedMs: TYPEWRITER_OPTION_SPEED,
+    onChar: (c) => { optionDisplays.value[i] += c },
+    onDone: () => { optionDone.value[i] = true },
+  })
+})
 ```
 
-`useTypewriter` 同步调整：`type(text, onChar, onDone)` 模式，不再暴露 `displayedText` ref，调用方自行维护显示变量。
+**提交后反馈流程（`await submitCurrentAnswer(...)` 返回后）：**
 
-**收题流程（question_meta + question_chunk + question_option 全部收完后触发打字）：**
-1. SSE `question_meta` → 调用 `queue.flush()`；然后显式重置：
-   ```ts
-   stemDisplay.value = ''
-   optionDisplays.value = []
-   optionDone.value = []
-   cursorDone.stem = false
-   ```
-2. SSE `question_chunk` → 继续累积到 `streamState.questionText`（不变）
-3. SSE stream 结束（emitter complete）→ 入队：
-   ```ts
-   queue.enqueue({
-     text: streamState.questionText,
-     onChar: (c) => { stemDisplay.value += c },
-     onDone: () => { cursorDone.stem = true }
-   })
-   question.value.options.forEach((opt, i) => {
-     optionDisplays.value.push('')
-     optionDone.value.push(false)
-     queue.enqueue({
-       text: opt.key + '  ' + opt.text,
-       speedMs: TYPEWRITER_OPTION_SPEED,
-       onChar: (c) => { optionDisplays.value[i] += c },
-       onDone: () => { optionDone.value[i] = true }
-     })
-   })
-   ```
+```ts
+// answerText 来源：submitCurrentAnswer SSE 回调中累积到 streamState.answerText
+// analysisText 来源：submitCurrentAnswer SSE 回调中累积到 streamState.analysisText
+answerDisplay.value = ''
+analysisDisplay.value = ''
+cursorDone.answer = false
+cursorDone.analysis = false
 
-**QuestionCard 改动：**
-- 新增 prop `optionDisplays: string[]`（已打出的文字数组），选项文字从 `option.text` 改为 `optionDisplays[i] || ''`
-- 每个选项 `label` 绑定 `:class="{ 'is-visible': (optionDisplays[i] ?? '').length > 0 }"` 控制淡入（`opacity 0→1 + translateY 4px→0`，`transition: 0.2s ease`）
+queue.enqueue({
+  text: streamState.answerText,
+  speedMs: TYPEWRITER_ANSWER_SPEED,
+  onChar: (c) => { answerDisplay.value += c },
+  onDone: () => { cursorDone.answer = true },
+})
+queue.enqueue({
+  text: streamState.analysisText,
+  speedMs: TYPEWRITER_ANALYSIS_SPEED,
+  onChar: (c) => { analysisDisplay.value += c },
+  onDone: () => { cursorDone.analysis = true },
+})
+```
 
-**提交后反馈流程：**
-1. SSE `answer_meta` → 重置：`answerDisplay.value = ''`；`analysisDisplay.value = ''`；`cursorDone.answer = false`；`cursorDone.analysis = false`
-2. SSE stream 结束后入队：
-   ```ts
-   queue.enqueue({
-     text: feedbackAnswerText,
-     speedMs: TYPEWRITER_ANSWER_SPEED,
-     onChar: (c) => { answerDisplay.value += c },
-     onDone: () => { cursorDone.answer = true }
-   })
-   queue.enqueue({
-     text: feedbackAnalysisText,
-     speedMs: TYPEWRITER_ANALYSIS_SPEED,
-     onChar: (c) => { analysisDisplay.value += c },
-     onDone: () => { cursorDone.analysis = true }
-   })
-   ```
+**三处 StreamPanel 全部替换为 TypewriterPanel：**
+```html
+<!-- 题干（原 streamState.questionText 的 StreamPanel） -->
+<TypewriterPanel label="题目" :text="stemDisplay" tone="question" :done="cursorDone.stem" />
 
-**H5TrialView 中三处 StreamPanel 全部替换为 TypewriterPanel：**
-- 题干面板：`<TypewriterPanel label="题目" :text="stemDisplay" tone="question" :done="cursorDone.stem" />`
-- 答案面板：`<TypewriterPanel label="正确答案" :text="answerDisplay" tone="answer" :done="cursorDone.answer" />`
-- 解析面板：`<TypewriterPanel label="解析" :text="analysisDisplay" tone="answer" :done="cursorDone.analysis" />`
-- `StreamPanel.vue` 组件本身保留（其他场景可能复用），仅在 H5TrialView 中不再使用。
+<!-- 答案（原 streamState.answerText 的 StreamPanel） -->
+<TypewriterPanel label="正确答案" :text="answerDisplay" tone="answer" :done="cursorDone.answer" />
 
-**速度常量（`frontend/src/constants/typewriter.ts`，新建目录）：**
+<!-- 解析（原 streamState.analysisText 的 StreamPanel） -->
+<TypewriterPanel label="解析" :text="analysisDisplay" tone="answer" :done="cursorDone.analysis" />
+```
+
+`StreamPanel.vue` 组件本身保留（其他场景可复用），仅在 H5TrialView 中不再引用。
+
+**组件卸载清理：**
+
+```ts
+onBeforeUnmount(() => {
+  queue.flush()       // 取消进行中的打字，防止卸载后 setTimeout 继续触发
+  stopCountdown()     // 现有逻辑不变
+})
+```
+
+**`QuestionCard` 改动（prop 为可选，默认 `[]`）：**
+
+```ts
+// Props 新增
+const props = defineProps<{
+  question: InteractiveQuestion | null
+  singleValue: string
+  multipleValue: string[]
+  textValue: string
+  optionDisplays?: string[]   // 可选，默认 []；未传时回退到 option.text
+}>()
+```
+
+- 选项文字：`optionDisplays?.[i] !== undefined ? optionDisplays[i] : option.text`
+- 选项 `label` 加 `:class="{ 'is-visible': (optionDisplays?.[i] ?? option.text).length > 0 }"` 控制淡入（`opacity: 0→1`，`transform: translateY(4px)→0`，`transition: 0.2s ease`）
+- `optionDisplays` 默认 `[]` 时，现有所有其他 `QuestionCard` 使用方（如 `ExamAnswerView`）无需改动，直接退回到 `option.text` 渲染
+
+**速度常量（`frontend/src/constants/typewriter.ts`）：**
 ```ts
 export const TYPEWRITER_STEM_SPEED     = 25   // ms/字
 export const TYPEWRITER_OPTION_SPEED   = 18
 export const TYPEWRITER_ANSWER_SPEED   = 20
 export const TYPEWRITER_ANALYSIS_SPEED = 22
-// 测试环境下设为 0 可跳过动画等待
-export const TYPEWRITER_TEST_SPEED     = 0
+export const TYPEWRITER_TEST_SPEED     = 0    // 测试环境：同步写入，跳过动画
 ```
 
 ---
@@ -322,15 +344,15 @@ export const TYPEWRITER_TEST_SPEED     = 0
 
 | 文件 | 改动类型 |
 |---|---|
-| `frontend/src/styles/base.css` | 重写：引入 CSS 变量，替换硬编码色值，升级按钮/卡片全局样式 |
-| `frontend/src/App.vue` | 升级侧边栏（颜色/图标/激活态）、topbar（高度/用户区）、标签栏 |
-| `frontend/src/components/AdminPagination.vue` | 按钮样式升级 |
+| `frontend/src/styles/base.css` | 重写：引入 CSS 变量，替换所有硬编码色值（含 !important），升级按钮/卡片全局样式 |
+| `frontend/src/App.vue` | 升级侧边栏（颜色/图标/激活态）、topbar（高度/用户区）、标签栏，`onBeforeUnmount` 加 `queue.flush()` |
+| `frontend/src/components/AdminPagination.vue` | 按钮和 select 样式升级为 CSS 变量 |
 | `frontend/src/composables/useTypewriter.ts` | 新增 |
 | `frontend/src/composables/useTypingQueue.ts` | 新增 |
 | `frontend/src/components/TypewriterPanel.vue` | 新增 |
 | `frontend/src/constants/typewriter.ts` | 新增（新目录 `constants/`） |
-| `frontend/src/views/H5TrialView.vue` | 接入打字机队列，将三处 StreamPanel 全部替换为 TypewriterPanel |
-| `frontend/src/components/QuestionCard.vue` | 新增 prop `optionDisplays: string[]`，选项文字绑定 displayedText，加淡入 class |
+| `frontend/src/views/H5TrialView.vue` | 接入打字机队列，三处 StreamPanel 替换为 TypewriterPanel，`onBeforeUnmount` 加 `queue.flush()` |
+| `frontend/src/components/QuestionCard.vue` | 新增可选 prop `optionDisplays?: string[]`，选项文字绑定打字机输出，加淡入 class |
 
 ---
 
@@ -347,16 +369,34 @@ export const TYPEWRITER_TEST_SPEED     = 0
 
 ### H5TrialView.spec.ts 的打字机适配
 
-现有 8 个测试用例断言渲染文字（如 `'解析内容'`、`'自动重连后的题目'`）。引入打字机后，文字不再瞬时出现，需适配：
+现有 8 个测试用例断言渲染文字（如 `'解析内容'`、`'自动重连后的题目'`）。引入打字机后文字不再瞬时出现，需适配：
 
-- `useTypewriter` 接受 `speedMs` 参数；测试环境通过 `vi.mock` 将速度设为 `0`（即 `TYPEWRITER_TEST_SPEED`），打字机在 `speedMs=0` 时改用 `queueMicrotask` 或同步追加全量文字，`flushPromises()` 即可完成
-- 具体做法：在 `src/test/setup.ts` 中 mock `constants/typewriter` 模块，将所有速度常量替换为 `0`；`useTypewriter` 内部当 `speedMs === 0` 时同步写入全部文字后 resolve
-- 现有测试的 `flushPromises()` 调用已足够覆盖，无需引入 `vi.advanceTimersByTimeAsync`
+**方案：** 在 `src/test/setup.ts` 中用 `vi.mock` 将 `constants/typewriter` 所有速度常量替换为 `0`：
+
+```ts
+// src/test/setup.ts
+vi.mock('@/constants/typewriter', () => ({
+  TYPEWRITER_STEM_SPEED: 0,
+  TYPEWRITER_OPTION_SPEED: 0,
+  TYPEWRITER_ANSWER_SPEED: 0,
+  TYPEWRITER_ANALYSIS_SPEED: 0,
+  TYPEWRITER_TEST_SPEED: 0,
+}))
+```
+
+`useTypewriter` 当 `speedMs === 0` 时走同步快速路径（`for` 循环逐字调用 `onChar`，无任何 `setTimeout` / `queueMicrotask`），Promise 立即 resolve。
+
+`useTypingQueue` 在 `speedMs === 0` 时每个任务同步完成后立即取下一个，全队列同步清空。
+
+测试用例中现有的 `await flushPromises()`（来自 `@vue/test-utils`）调用已足够等待队列完成，因为所有 Promise 已同步 resolve。对于现有使用 `await Promise.resolve()` 的测试，`speedMs=0` 同步路径下也同样足够。无需修改现有测试断言逻辑，只需确保 mock 在 setup 中生效。
+
+---
 
 ## 七、验证方式
 
 1. `npm run build` 无报错
 2. 管理后台登录后，侧边栏显示新配色和图标，激活菜单有渐变高亮
-3. H5 入口开始答题，题干逐字出现，选项逐条淡入并逐字打出
-4. 提交答案后，正确答案和解析逐字出现
-5. `npm run test` 全量前端测试通过（包括 H5TrialView.spec.ts 原有 8 个用例）
+3. H5 入口开始答题，题干逐字出现，选项逐条淡入并逐字打出，光标在末尾闪烁
+4. 提交答案后，正确答案和解析逐字出现，光标在打完后淡出
+5. 路由跳转后不再有残留 setTimeout 触发
+6. `npm run test` 全量前端测试通过（包括 H5TrialView.spec.ts 原有 8 个用例）
