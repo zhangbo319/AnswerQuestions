@@ -27,7 +27,7 @@ public interface ReviewService {
 
     PageResponse<ReviewListItemVo> list(ReviewQueryDto reviewQueryDto);
 
-    List<ReviewHistoryItemVo> history(ReviewHistoryQueryDto reviewHistoryQueryDto);
+    PageResponse<ReviewHistoryItemVo> history(ReviewHistoryQueryDto reviewHistoryQueryDto);
 
     ReviewEffectiveResultVo switchEffective(ReviewEffectiveDto reviewEffectiveDto);
 

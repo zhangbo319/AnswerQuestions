@@ -15,6 +15,7 @@ import com.zhangbo.exam.admin.vo.ReportQuestionStatVo;
 import com.zhangbo.exam.admin.vo.ReportSubjectiveStatVo;
 import com.zhangbo.exam.admin.vo.ReportSummaryVo;
 import com.zhangbo.exam.admin.vo.ReportExportResultVo;
+import com.zhangbo.exam.common.api.PageResponse;
 import com.zhangbo.exam.domain.answer.entity.AnswerItemEntity;
 import com.zhangbo.exam.domain.answer.entity.AnswerSheetEntity;
 import com.zhangbo.exam.domain.answer.mapper.AnswerItemMapper;
@@ -49,6 +50,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.Executor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -131,15 +133,16 @@ class ReportServiceImplTests {
                 buildAnswerItem(9002L, 3001L, "[\"B\"]", 0)
         ));
 
-        List<ReportQuestionStatVo> result = reportService.questionStats(2001L, new ReportQueryDto());
+        PageResponse<ReportQuestionStatVo> result = reportService.questionStats(2001L, new ReportQueryDto());
 
-        assertEquals(1, result.size());
-        assertEquals(3001L, result.get(0).paperQuestionId());
-        assertEquals(0.5, result.get(0).correctRate());
-        assertEquals(0.5, result.get(0).wrongRate());
-        assertEquals(1, result.get(0).optionDistribution().get("A"));
-        assertEquals(1, result.get(0).optionDistribution().get("B"));
-        assertTrue(result.get(0).optionDistribution().size() >= 2);
+        assertEquals(1, result.getTotal());
+        assertEquals(1, result.getRecords().size());
+        assertEquals(3001L, result.getRecords().get(0).paperQuestionId());
+        assertEquals(0.5, result.getRecords().get(0).correctRate());
+        assertEquals(0.5, result.getRecords().get(0).wrongRate());
+        assertEquals(1, result.getRecords().get(0).optionDistribution().get("A"));
+        assertEquals(1, result.getRecords().get(0).optionDistribution().get("B"));
+        assertTrue(result.getRecords().get(0).optionDistribution().size() >= 2);
     }
 
     @Test
@@ -169,14 +172,14 @@ class ReportServiceImplTests {
 
         ReportExportResultVo result = reportService.export(2001L, new ReportQueryDto());
 
-        assertEquals("report-2001.xlsx", result.fileName());
+        assertEquals("报表导出-2001.xlsx", result.fileName());
         assertTrue(result.success());
         assertTrue(Files.exists(Path.of(result.filePath())));
         try (InputStream inputStream = Files.newInputStream(Path.of(result.filePath()));
              XSSFWorkbook workbook = new XSSFWorkbook(inputStream)) {
-            assertTrue(workbook.getSheet("summary") != null);
-            assertTrue(workbook.getSheet("question-stat") != null);
-            assertTrue(workbook.getSheet("question-subjective-stat") != null);
+            assertTrue(workbook.getSheet("汇总报表") != null);
+            assertTrue(workbook.getSheet("客观题统计") != null);
+            assertTrue(workbook.getSheet("主观题统计") != null);
         }
         Files.deleteIfExists(Path.of(result.filePath()));
     }
@@ -199,8 +202,8 @@ class ReportServiceImplTests {
 
         ReportQueryDto queryDto = new ReportQueryDto();
         queryDto.setDepartmentId("od-1");
-        queryDto.setStartTime("2026-03-01 00:00:00");
-        queryDto.setEndTime("2026-03-31 23:59:59");
+        queryDto.setStartTime("2026-03-01T00:00");
+        queryDto.setEndTime("2026-03-31T23:59");
 
         ReportSummaryVo result = reportService.summary(2001L, queryDto);
 
@@ -232,15 +235,16 @@ class ReportServiceImplTests {
 
         ReportQueryDto queryDto = new ReportQueryDto();
         queryDto.setDepartmentId("od-1");
-        queryDto.setStartTime("2026-03-01 00:00:00");
-        queryDto.setEndTime("2026-03-31 23:59:59");
+        queryDto.setStartTime("2026-03-01T00:00");
+        queryDto.setEndTime("2026-03-31T23:59");
 
-        List<ReportQuestionStatVo> result = reportService.questionStats(2001L, queryDto);
+        PageResponse<ReportQuestionStatVo> result = reportService.questionStats(2001L, queryDto);
 
-        assertEquals(1, result.size());
-        assertEquals(1.0, result.get(0).correctRate());
-        assertEquals(0.0, result.get(0).wrongRate());
-        assertEquals(1, result.get(0).optionDistribution().get("A"));
+        assertEquals(1, result.getTotal());
+        assertEquals(1, result.getRecords().size());
+        assertEquals(1.0, result.getRecords().get(0).correctRate());
+        assertEquals(0.0, result.getRecords().get(0).wrongRate());
+        assertEquals(1, result.getRecords().get(0).optionDistribution().get("A"));
     }
 
     @Test
@@ -268,15 +272,15 @@ class ReportServiceImplTests {
         queryDto.setStartTime("2026-03-01 00:00:00");
         queryDto.setEndTime("2026-03-31 23:59:59");
 
-        List<ReportSubjectiveStatVo> result = reportService.subjectiveQuestionStats(2001L, queryDto);
+        PageResponse<ReportSubjectiveStatVo> result = reportService.subjectiveQuestionStats(2001L, queryDto);
 
-        assertEquals(1, result.size());
-        assertEquals(3002L, result.get(0).paperQuestionId());
-        assertEquals(2, result.get(0).reviewedCount());
-        assertEquals(0, result.get(0).pendingCount());
-        assertEquals(7, result.get(0).avgScore());
-        assertEquals(8, result.get(0).highestScore());
-        assertEquals(6, result.get(0).lowestScore());
+        assertEquals(1, result.getTotal());
+        assertEquals(3002L, result.getRecords().get(0).paperQuestionId());
+        assertEquals(2, result.getRecords().get(0).reviewedCount());
+        assertEquals(0, result.getRecords().get(0).pendingCount());
+        assertEquals(7, result.getRecords().get(0).avgScore());
+        assertEquals(8, result.getRecords().get(0).highestScore());
+        assertEquals(6, result.getRecords().get(0).lowestScore());
     }
 
     @Test
@@ -318,7 +322,7 @@ class ReportServiceImplTests {
 
         assertEquals("processing", result.jobStatus());
         assertEquals(9001L, result.jobId());
-        assertEquals(0L, insertedJob[0].getCreatedBy());
+        assertNull(insertedJob[0].getCreatedBy());
     }
 
     @Test

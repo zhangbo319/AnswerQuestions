@@ -77,7 +77,7 @@ describe('AdminSendCardBatchDetailView', () => {
       pageNo: 1,
       pageSize: 20,
     })
-    expect(wrapper.text()).toContain('partial_failed')
+    expect(wrapper.text()).toContain('部分失败')
     expect(wrapper.text()).toContain('发送失败')
     expect(wrapper.text()).toContain('send_card_item')
   })

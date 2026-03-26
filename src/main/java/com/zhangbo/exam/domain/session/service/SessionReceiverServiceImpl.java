@@ -146,7 +146,7 @@ public class SessionReceiverServiceImpl implements SessionReceiverService {
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        List<FeishuUserEntity> users = feishuUserMapper.selectBatchIds(userIds);
+        List<FeishuUserEntity> users = userIds.isEmpty() ? List.of() : feishuUserMapper.selectBatchIds(userIds);
         insertReceivers(session, users);
         insertSessionOperationLog(session.getId(), "import_receivers",
                 "{\"importedCount\":" + users.size() + ",\"totalCount\":" + userIds.size() + "}");
@@ -181,9 +181,14 @@ public class SessionReceiverServiceImpl implements SessionReceiverService {
         List<ExamSessionReceiverEntity> receivers = examSessionReceiverMapper.selectList(new LambdaQueryWrapper<ExamSessionReceiverEntity>()
                 .eq(ExamSessionReceiverEntity::getSessionId, session.getId())
                 .in(!targetUserIds.isEmpty(), ExamSessionReceiverEntity::getUserId, targetUserIds));
-        Map<Long, FeishuUserEntity> userMap = feishuUserMapper.selectBatchIds(
-                        receivers.stream().map(ExamSessionReceiverEntity::getUserId).distinct().toList())
-                .stream()
+        List<Long> receiverUserIds = receivers.stream()
+                .map(ExamSessionReceiverEntity::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, FeishuUserEntity> userMap = receiverUserIds.isEmpty()
+                ? Map.of()
+                : feishuUserMapper.selectBatchIds(receiverUserIds).stream()
                 .collect(Collectors.toMap(FeishuUserEntity::getId, user -> user));
         String batchNo = generateBatchNo("SEND");
 
@@ -504,7 +509,7 @@ public class SessionReceiverServiceImpl implements SessionReceiverService {
         ReportExportJobLogEntity log = new ReportExportJobLogEntity();
         log.setSessionId(sessionId);
         log.setPaperId(null);
-        log.setOperatorId(0L);
+        log.setOperatorId(null);
         log.setOperationType(operationType);
         log.setTargetType("session");
         log.setTargetId(sessionId);
@@ -525,7 +530,7 @@ public class SessionReceiverServiceImpl implements SessionReceiverService {
         ReportExportJobLogEntity log = new ReportExportJobLogEntity();
         log.setSessionId(sessionId);
         log.setPaperId(null);
-        log.setOperatorId(0L);
+        log.setOperatorId(null);
         log.setOperationType(operationType);
         log.setTargetType("session_receiver");
         log.setTargetId(receiverId);

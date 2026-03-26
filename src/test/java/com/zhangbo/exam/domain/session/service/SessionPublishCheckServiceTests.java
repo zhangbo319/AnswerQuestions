@@ -73,6 +73,21 @@ class SessionPublishCheckServiceTests {
     }
 
     @Test
+    void shouldPassPublishCheckWhenH5EntryEnabledAndReceiversMissing() {
+        ExamSessionEntity session = buildSession("draft");
+        session.setEnableH5Entry(1);
+        when(examSessionMapper.selectById(2001L)).thenReturn(session);
+        when(examPaperMapper.selectById(1001L)).thenReturn(buildPaper());
+        when(examPaperQuestionMapper.selectList(any())).thenReturn(List.of(buildQuestion()));
+        when(examSessionReceiverMapper.selectList(any())).thenReturn(List.of());
+
+        SessionPublishCheckVo result = sessionService.publishCheck(new SessionPublishCheckDto(2001L));
+
+        assertTrue(result.pass());
+        assertTrue(result.errors().isEmpty());
+    }
+
+    @Test
     void shouldReturnErrorsWhenExamScoreConfigInvalid() {
         ExamPaperEntity paper = buildPaper();
         paper.setTotalScore(100);

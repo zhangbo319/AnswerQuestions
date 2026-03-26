@@ -1,23 +1,22 @@
+import { requestAdminJson } from './adminRequest'
 import type {
-  ApiResponse,
   PageResponse,
   PaperDetail,
   PaperCopyVersionResult,
   PaperListItem,
   PaperPublishCheckResult,
+  PaperPublishHistoryQueryPayload,
   PaperPublishHistoryListItem,
   PaperPublishResult,
+  PaperQuestionItem,
+  PaperQuestionQueryPayload,
+  PaperQuestionOptionSavePayload,
+  PaperQuestionSavePayload,
+  PaperRandomRuleItem,
+  PaperRuleQueryPayload,
+  PaperRandomRuleSavePayload,
   PaperSavePayload,
 } from '../types/adminPaper'
-
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init)
-  const payload = (await response.json()) as ApiResponse<T>
-  if (!response.ok || payload.code !== 0) {
-    throw new Error(payload.msg || '请求失败')
-  }
-  return payload.data
-}
 
 export function listAdminPapers(payload: {
   keyword?: string
@@ -26,7 +25,7 @@ export function listAdminPapers(payload: {
   pageNo: number
   pageSize: number
 }) {
-  return requestJson<PageResponse<PaperListItem>>('/admin/paper/list', {
+  return requestAdminJson<PageResponse<PaperListItem>>('/admin/paper/list', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -34,15 +33,36 @@ export function listAdminPapers(payload: {
 }
 
 export function getAdminPaperDetail(paperId: number) {
-  return requestJson<PaperDetail>(`/admin/paper/${paperId}`)
+  return requestAdminJson<PaperDetail>(`/admin/paper/${paperId}`)
 }
 
 export function getAdminPaperPublishHistories(paperId: number) {
-  return requestJson<PaperPublishHistoryListItem[]>(`/admin/paper/publish-history/${paperId}`)
+  return requestAdminJson<PaperPublishHistoryListItem[]>(`/admin/paper/publish-history/${paperId}`)
+}
+
+export function listAdminPaperQuestions(payload: PaperQuestionQueryPayload) {
+  return requestAdminJson<PageResponse<PaperQuestionItem>>('/admin/paper/question/list', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function listAdminPaperRules(payload: PaperRuleQueryPayload) {
+  return requestAdminJson<PageResponse<PaperRandomRuleItem>>('/admin/paper/rule/list', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function listAdminPaperPublishHistories(payload: PaperPublishHistoryQueryPayload) {
+  return requestAdminJson<PageResponse<PaperPublishHistoryListItem>>('/admin/paper/publish-history/list', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
 }
 
 export function saveAdminPaper(payload: PaperSavePayload) {
-  return requestJson<number>('/admin/paper/save', {
+  return requestAdminJson<number>('/admin/paper/save', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -50,7 +70,7 @@ export function saveAdminPaper(payload: PaperSavePayload) {
 }
 
 export function publishCheckAdminPaper(payload: { paperId: number }) {
-  return requestJson<PaperPublishCheckResult>('/admin/paper/publish-check', {
+  return requestAdminJson<PaperPublishCheckResult>('/admin/paper/publish-check', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -58,7 +78,7 @@ export function publishCheckAdminPaper(payload: { paperId: number }) {
 }
 
 export function publishAdminPaper(payload: { paperId: number }) {
-  return requestJson<PaperPublishResult>('/admin/paper/publish', {
+  return requestAdminJson<PaperPublishResult>('/admin/paper/publish', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -66,7 +86,31 @@ export function publishAdminPaper(payload: { paperId: number }) {
 }
 
 export function copyAdminPaperVersion(payload: { sourcePaperId: number }) {
-  return requestJson<PaperCopyVersionResult>('/admin/paper/copy-version', {
+  return requestAdminJson<PaperCopyVersionResult>('/admin/paper/copy-version', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function saveAdminPaperQuestions(payload: PaperQuestionSavePayload) {
+  return requestAdminJson<number>('/admin/paper/question/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function saveAdminPaperQuestionOptions(payload: PaperQuestionOptionSavePayload) {
+  return requestAdminJson<number>('/admin/paper/question-option/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function saveAdminPaperRandomRules(payload: PaperRandomRuleSavePayload) {
+  return requestAdminJson<number>('/admin/paper/random-rule/save', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

@@ -23,9 +23,9 @@ public interface ReportService {
 
     ReportSummaryVo summary(Long sessionId, ReportQueryDto queryDto);
 
-    List<ReportQuestionStatVo> questionStats(Long sessionId, ReportQueryDto queryDto);
+    PageResponse<ReportQuestionStatVo> questionStats(Long sessionId, ReportQueryDto queryDto);
 
-    List<ReportSubjectiveStatVo> subjectiveQuestionStats(Long sessionId, ReportQueryDto queryDto);
+    PageResponse<ReportSubjectiveStatVo> subjectiveQuestionStats(Long sessionId, ReportQueryDto queryDto);
 
     ReportExportResultVo export(Long sessionId, ReportQueryDto queryDto);
 

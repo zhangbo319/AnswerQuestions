@@ -142,10 +142,14 @@ public class ReviewServiceImpl implements ReviewService {
                 .filter(item -> isManualQuestion(item.getQuestionType()))
                 .toList();
 
-        Map<Long, ExamPaperQuestionEntity> questionMap = manualItems.isEmpty()
+        List<Long> paperQuestionIds = manualItems.stream()
+                .map(AnswerItemEntity::getPaperQuestionId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, ExamPaperQuestionEntity> questionMap = paperQuestionIds.isEmpty()
                 ? Map.of()
-                : examPaperQuestionMapper.selectBatchIds(
-                                manualItems.stream().map(AnswerItemEntity::getPaperQuestionId).distinct().toList())
+                : examPaperQuestionMapper.selectBatchIds(paperQuestionIds)
                         .stream()
                         .collect(Collectors.toMap(ExamPaperQuestionEntity::getId, Function.identity()));
         List<SubjectiveScoreRecordEntity> scoreRecords = manualItems.isEmpty()
@@ -228,8 +232,14 @@ public class ReviewServiceImpl implements ReviewService {
                         SubjectiveScoreRecordEntity::getAnswerItemId,
                         (left, right) -> right
                 ));
-        Map<Long, FeishuUserEntity> userMap = feishuUserMapper.selectBatchIds(
-                        sheets.stream().map(AnswerSheetEntity::getUserId).distinct().toList())
+        List<Long> userIds = sheets.stream()
+                .map(AnswerSheetEntity::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, FeishuUserEntity> userMap = userIds.isEmpty()
+                ? Map.of()
+                : feishuUserMapper.selectBatchIds(userIds)
                 .stream()
                 .collect(Collectors.toMap(FeishuUserEntity::getId, Function.identity()));
 
@@ -267,7 +277,7 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    public List<ReviewHistoryItemVo> history(ReviewHistoryQueryDto reviewHistoryQueryDto) {
+    public PageResponse<ReviewHistoryItemVo> history(ReviewHistoryQueryDto reviewHistoryQueryDto) {
         List<SubjectiveScoreRecordEntity> records = subjectiveScoreRecordMapper.selectList(
                 new LambdaQueryWrapper<SubjectiveScoreRecordEntity>()
                         .eq(SubjectiveScoreRecordEntity::getAnswerItemId, reviewHistoryQueryDto.answerItemId())
@@ -275,13 +285,19 @@ public class ReviewServiceImpl implements ReviewService {
                         .orderByDesc(SubjectiveScoreRecordEntity::getId)
         );
         if (records == null || records.isEmpty()) {
-            return List.of();
+            return new PageResponse<>(0, List.of());
         }
-        Map<Long, FeishuUserEntity> reviewerMap = feishuUserMapper.selectBatchIds(
-                        records.stream().map(SubjectiveScoreRecordEntity::getReviewerId).distinct().toList())
+        List<Long> reviewerIds = records.stream()
+                .map(SubjectiveScoreRecordEntity::getReviewerId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, FeishuUserEntity> reviewerMap = reviewerIds.isEmpty()
+                ? Map.of()
+                : feishuUserMapper.selectBatchIds(reviewerIds)
                 .stream()
                 .collect(Collectors.toMap(FeishuUserEntity::getId, Function.identity()));
-        return records.stream()
+        List<ReviewHistoryItemVo> allRecords = records.stream()
                 .sorted(Comparator
                         .comparing(SubjectiveScoreRecordEntity::getScoredAt, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(SubjectiveScoreRecordEntity::getId, Comparator.nullsLast(Comparator.naturalOrder()))
@@ -300,6 +316,11 @@ public class ReviewServiceImpl implements ReviewService {
                     );
                 })
                 .toList();
+        int pageNo = reviewHistoryQueryDto.pageNo() == null || reviewHistoryQueryDto.pageNo() < 1 ? 1 : reviewHistoryQueryDto.pageNo();
+        int pageSize = reviewHistoryQueryDto.pageSize() == null || reviewHistoryQueryDto.pageSize() < 1 ? 10 : reviewHistoryQueryDto.pageSize();
+        int fromIndex = Math.min((pageNo - 1) * pageSize, allRecords.size());
+        int toIndex = Math.min(fromIndex + pageSize, allRecords.size());
+        return new PageResponse<>(allRecords.size(), allRecords.subList(fromIndex, toIndex));
     }
 
     @Override
@@ -468,7 +489,7 @@ public class ReviewServiceImpl implements ReviewService {
         ReportExportJobLogEntity log = new ReportExportJobLogEntity();
         log.setSessionId(null);
         log.setPaperId(null);
-        log.setOperatorId(0L);
+        log.setOperatorId(null);
         log.setOperationType(operationType);
         log.setTargetType("review");
         log.setTargetId(answerItemId);

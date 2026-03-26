@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ActionFooter from '../components/ActionFooter.vue'
+import AdminAsideCard from '../components/AdminAsideCard.vue'
 import StatusBanner from '../components/StatusBanner.vue'
 import UserFlowShell from '../components/UserFlowShell.vue'
 import { startH5Trial } from '../api/h5'
@@ -93,122 +94,162 @@ function handleClearResume() {
     title="逐题流式试答"
     subtitle="先填写身份，再按一题一答的方式完成试答；每题提交后会立即返回正确答案、解析与得分。"
   >
-    <section class="entry-view__card">
-      <StatusBanner
-        v-if="resumeEntry"
-        tone="info"
-        title="继续上次试答"
-        message="检测到本地还有未完成的 H5 试答记录。若要更换身份，请先清除记录。"
-      >
-        <button
-          data-testid="resume-trial"
-          class="entry-view__resume-button"
-          type="button"
-          @click="handleResume"
+    <section class="entry-view__layout">
+      <section class="entry-view__card">
+        <StatusBanner
+          v-if="resumeEntry"
+          tone="info"
+          title="继续上次试答"
+          message="检测到本地还有未完成的 H5 试答记录。若要更换身份，请先清除记录。"
         >
-          继续上次试答
-        </button>
-        <button
-          data-testid="clear-resume"
-          class="entry-view__ghost-button"
-          type="button"
-          @click="handleClearResume"
-        >
-          清除记录
-        </button>
-      </StatusBanner>
+          <button
+            data-testid="resume-trial"
+            class="entry-view__resume-button"
+            type="button"
+            @click="handleResume"
+          >
+            继续上次试答
+          </button>
+          <button
+            data-testid="clear-resume"
+            class="entry-view__ghost-button"
+            type="button"
+            @click="handleClearResume"
+          >
+            清除记录
+          </button>
+        </StatusBanner>
 
-      <StatusBanner
-        v-if="errorMessage"
-        tone="error"
-        title="开始失败"
-        :message="errorMessage"
-      />
+        <StatusBanner
+          v-if="errorMessage"
+          tone="error"
+          title="开始失败"
+          :message="errorMessage"
+        />
 
-      <label class="entry-view__field">
-        <span>场次编码</span>
-        <input v-model="form.sessionCode" placeholder="请输入 sessionCode" />
-      </label>
-      <label class="entry-view__field">
-        <span>姓名</span>
-        <input v-model="form.name" placeholder="请输入姓名" />
-      </label>
-      <label class="entry-view__field">
-        <span>手机号</span>
-        <input v-model="form.mobile" placeholder="请输入手机号" />
-      </label>
+        <label class="entry-view__field">
+          <span>场次编码</span>
+          <input v-model="form.sessionCode" placeholder="请输入 sessionCode" />
+        </label>
+        <label class="entry-view__field">
+          <span>姓名</span>
+          <input v-model="form.name" placeholder="请输入姓名" />
+        </label>
+        <label class="entry-view__field">
+          <span>手机号</span>
+          <input v-model="form.mobile" placeholder="请输入手机号" />
+        </label>
 
-      <ActionFooter>
-        <button
-          data-testid="start-trial"
-          class="entry-view__button"
-          :disabled="loading"
-          @click="handleStart"
-        >
-          {{ loading ? '正在建立试答会话...' : '开始试答' }}
-        </button>
-        <button class="entry-view__ghost-button" type="button" @click="handleClearResume">
-          清空本地记录
-        </button>
-      </ActionFooter>
+        <ActionFooter>
+          <button
+            data-testid="start-trial"
+            class="entry-view__button"
+            :disabled="loading"
+            @click="handleStart"
+          >
+            {{ loading ? '正在建立试答会话...' : '开始试答' }}
+          </button>
+          <button class="entry-view__ghost-button" type="button" @click="handleClearResume">
+            清空本地记录
+          </button>
+        </ActionFooter>
+      </section>
+
+      <aside class="entry-view__aside">
+        <AdminAsideCard
+          title="试答说明"
+          description="H5 入口适合非飞书验证场景，填写身份后会直接进入逐题作答。"
+          :items="[
+            '当前场次需要开启 H5 入口与逐题试答模式。',
+            '同一手机号当天不可重复答同一场次。',
+            '提交每道题后会立即返回正确答案、解析与本题得分。'
+          ]"
+        />
+        <AdminAsideCard
+          v-if="resumeEntry"
+          title="本地恢复"
+          :items="[
+            `场次：${resumeEntry.sessionCode}`,
+            `姓名：${resumeEntry.name}`,
+            `手机号：${resumeEntry.mobile}`
+          ]"
+        />
+      </aside>
     </section>
   </UserFlowShell>
 </template>
 
 <style scoped>
+.entry-view__layout {
+  width: min(100%, 58rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  gap: 1rem;
+}
+
 .entry-view__card {
-  width: min(100%, 32rem);
   display: grid;
   gap: 1rem;
   padding: 1.2rem;
-  border-radius: 1.8rem;
-  background: rgba(255, 255, 255, 0.86);
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
-  backdrop-filter: blur(14px);
+  border-radius: 4px;
+  background: #fff;
+  border: 1px solid #e4e7ed;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.08);
+}
+
+.entry-view__aside {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
 }
 
 .entry-view__resume-button,
 .entry-view__ghost-button,
 .entry-view__button {
-  border-radius: 999px;
-  padding: 0.95rem 1rem;
+  border-radius: 4px;
+  padding: 0.85rem 1rem;
   font: inherit;
 }
 
 .entry-view__resume-button,
 .entry-view__button {
-  border: 0;
-  color: #fff7ed;
-  font-weight: 700;
-  background: linear-gradient(135deg, #ea580c, #fb7185);
+  border: 1px solid #409eff;
+  color: #fff;
+  font-weight: 600;
+  background: #409eff;
 }
 
 .entry-view__ghost-button {
-  border: 1px solid rgba(148, 163, 184, 0.26);
-  color: #172033;
-  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid #dcdfe6;
+  color: #606266;
+  background: #fff;
 }
 
 .entry-view__field {
   display: grid;
   gap: 0.5rem;
-  color: #172033;
+  color: #303133;
 }
 
 .entry-view__field span {
   font-size: 0.88rem;
-  color: #64748b;
+  color: #909399;
 }
 
 .entry-view__field input {
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 1rem;
-  padding: 0.95rem 1rem;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  padding: 0.85rem 1rem;
   font: inherit;
 }
 
 .entry-view__button:disabled {
   opacity: 0.7;
+}
+
+@media (max-width: 960px) {
+  .entry-view__layout {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

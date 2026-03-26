@@ -45,6 +45,18 @@ async function submit() {
   errorMessage.value = ''
   successMessage.value = ''
   try {
+    if (!form.paperName.trim()) {
+      throw new Error('请输入试卷名称')
+    }
+    if (Number(form.durationMinutes) <= 0) {
+      throw new Error('试卷时长必须大于 0')
+    }
+    if (Number(form.totalScore) < 0) {
+      throw new Error('总分不能小于 0')
+    }
+    if (Number(form.passScore) < 0 || Number(form.passScore) > Number(form.totalScore)) {
+      throw new Error('及格分必须在 0 到总分之间')
+    }
     const savedPaperId = await saveAdminPaper({
       id: paperId.value,
       paperName: form.paperName.trim(),
@@ -66,20 +78,30 @@ onMounted(loadDetail)
 </script>
 
 <template>
-  <main class="admin-paper-editor">
-    <section class="admin-paper-editor__hero">
+  <main class="admin-paper-editor admin-page">
+    <section class="admin-paper-editor__hero admin-page__hero">
       <div>
-        <p class="admin-paper-editor__eyebrow">Admin Paper Editor</p>
+        <p class="admin-paper-editor__eyebrow admin-page__eyebrow">试卷基础配置</p>
         <h1>{{ paperId ? '编辑试卷' : '新建试卷' }}</h1>
-        <p class="admin-paper-editor__intro">先维护试卷基础信息，再进入详情页做发布校验、发布与版本管理。</p>
+        <p class="admin-paper-editor__intro admin-page__intro">先维护试卷基础信息，再进入详情页做发布校验、发布与版本管理。</p>
       </div>
-      <router-link class="admin-paper-editor__link" :to="{ name: 'admin-paper-list' }">
-        返回试卷列表
-      </router-link>
+      <div class="admin-page__hero-actions">
+        <router-link class="admin-paper-editor__link" :to="{ name: 'admin-paper-list' }">
+          返回试卷列表
+        </router-link>
+      </div>
+    </section>
+
+    <section class="admin-page__metrics">
+      <div class="admin-page__metric"><span>试卷模式</span><strong>{{ form.paperMode === 'exam' ? '考试试卷' : '问卷试卷' }}</strong></div>
+      <div class="admin-page__metric"><span>考试时长</span><strong>{{ form.durationMinutes }} 分钟</strong></div>
+      <div class="admin-page__metric"><span>总分</span><strong>{{ form.totalScore }}</strong></div>
+      <div class="admin-page__metric"><span>及格分</span><strong>{{ form.passScore }}</strong></div>
     </section>
 
     <section class="admin-paper-editor__panel">
       <p v-if="loading" class="admin-paper-editor__tip">正在加载试卷详情...</p>
+      <div class="admin-page__editor-form">
       <label>
         <span>试卷名称</span>
         <input data-testid="paper-name" v-model="form.paperName" placeholder="请输入试卷名称" />
@@ -87,8 +109,8 @@ onMounted(loadDetail)
       <label>
         <span>试卷模式</span>
         <select data-testid="paper-mode" v-model="form.paperMode">
-          <option value="exam">exam</option>
-          <option value="questionnaire">questionnaire</option>
+          <option value="exam">考试试卷</option>
+          <option value="questionnaire">问卷试卷</option>
         </select>
       </label>
       <label>
@@ -103,10 +125,13 @@ onMounted(loadDetail)
         <span>及格分</span>
         <input data-testid="paper-pass-score" v-model="form.passScore" type="number" min="0" />
       </label>
+      </div>
 
-      <button data-testid="save-paper" type="button" class="admin-paper-editor__button" :disabled="saving" @click="submit">
-        {{ saving ? '保存中...' : '保存试卷' }}
-      </button>
+      <div class="admin-page__editor-actions">
+        <button data-testid="save-paper" type="button" class="admin-paper-editor__button" :disabled="saving" @click="submit">
+          {{ saving ? '保存中...' : '保存试卷' }}
+        </button>
+      </div>
       <p v-if="successMessage" class="admin-paper-editor__success">{{ successMessage }}</p>
       <p v-if="errorMessage" class="admin-paper-editor__error">{{ errorMessage }}</p>
     </section>
@@ -115,63 +140,41 @@ onMounted(loadDetail)
 
 <style scoped>
 .admin-paper-editor {
-  max-width: 56rem;
-  margin: 0 auto;
-  padding: 1.25rem 1rem 2rem;
-  display: grid;
-  gap: 1rem;
+  max-width: 1320px;
 }
 
-.admin-paper-editor__hero,
 .admin-paper-editor__panel {
-  background: rgba(255, 255, 255, 0.92);
-  border-radius: 1.5rem;
-  padding: 1.25rem;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
-}
-
-.admin-paper-editor__hero {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.admin-paper-editor__eyebrow {
-  margin: 0;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #2563eb;
-  font-size: 0.82rem;
-}
-
-.admin-paper-editor__intro,
-.admin-paper-editor__panel span {
-  color: #64748b;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  padding: 20px;
 }
 
 .admin-paper-editor__link,
 .admin-paper-editor__button {
-  border-radius: 999px;
-  padding: 0.85rem 1rem;
-  font-weight: 700;
-  background: rgba(241, 245, 249, 0.96);
+  min-height: 32px;
+  padding: 8px 15px;
+  border-radius: 4px;
+  font-weight: 500;
 }
 
-.admin-paper-editor__panel {
-  display: grid;
-  gap: 0.85rem;
+.admin-paper-editor__link {
+  border: 1px solid #dcdfe6;
+  background: #fff;
+  color: #606266;
 }
 
-.admin-paper-editor__panel label {
-  display: grid;
-  gap: 0.45rem;
+.admin-paper-editor__button {
+  border: 1px solid #409eff;
+  background: #409eff;
+  color: #fff;
 }
 
 .admin-paper-editor__panel input,
 .admin-paper-editor__panel select {
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 1rem;
-  padding: 0.85rem 0.95rem;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  padding: 8px 12px;
 }
 
 .admin-paper-editor__success {
@@ -189,10 +192,4 @@ onMounted(loadDetail)
   color: #dc2626;
 }
 
-@media (max-width: 720px) {
-  .admin-paper-editor__hero {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-}
 </style>

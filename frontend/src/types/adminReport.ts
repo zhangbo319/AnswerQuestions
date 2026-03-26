@@ -4,6 +4,11 @@ export interface ApiResponse<T> {
   data: T
 }
 
+export interface PageResponse<T> {
+  total: number
+  records: T[]
+}
+
 export interface ReportSummary {
   sessionId: number
   paperName: string

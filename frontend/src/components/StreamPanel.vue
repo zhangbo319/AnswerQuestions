@@ -17,23 +17,22 @@ defineProps<{
 
 <style scoped>
 .stream-panel {
-  border-radius: 1.5rem;
+  border-radius: 6px;
   padding: 1rem 1.1rem;
-  border: 1px solid rgba(30, 41, 59, 0.12);
-  background: rgba(255, 255, 255, 0.84);
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
-  backdrop-filter: blur(12px);
+  border: 1px solid #ebeef5;
+  background: #fff;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 }
 
 .stream-panel[data-tone='answer'] {
-  background: linear-gradient(135deg, rgba(255, 245, 236, 0.94), rgba(255, 255, 255, 0.92));
+  background: #f5f7fa;
 }
 
 .stream-panel__label {
   font-size: 0.78rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #c2410c;
+  color: #409eff;
   margin-bottom: 0.75rem;
 }
 

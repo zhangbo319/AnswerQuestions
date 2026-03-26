@@ -687,6 +687,51 @@ class QuestionBankServiceImplTests {
     }
 
     @Test
+    void shouldImportDownloadedChineseTemplateCsv() {
+        when(questionBankMapper.selectById(18L)).thenReturn(buildBank(18L, "模板题库"));
+        when(questionBankMapper.insert(any(QuestionBankEntity.class))).thenAnswer(invocation -> {
+            QuestionBankEntity entity = invocation.getArgument(0);
+            entity.setId(18L);
+            return 1;
+        });
+        when(questionItemMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
+        when(dictCategoryMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(buildCategory(1L));
+        when(questionItemMapper.insert(any(QuestionItemEntity.class))).thenAnswer(invocation -> {
+            QuestionItemEntity entity = invocation.getArgument(0);
+            entity.setId(180L + entity.getSortNo());
+            return 1;
+        });
+
+        QuestionBankImportResultVo result = questionBankService.importQuestionsFromFile(
+                "模板题库",
+                "exam",
+                new MockMultipartFile(
+                        "file",
+                        "题库导入模板-示例.csv",
+                        "text/csv",
+                        """
+                                题型,题干,正确答案,解析,分值,分类编码,是否必答,排序,选项A,选项B,选项C,选项D
+                                单选,以下哪一项属于前端框架,A,Vue 3 是当前项目使用的前端框架,20,技术,1,1,Vue 3,MySQL,Redis,Nginx
+                                多选,下列哪些属于常见数据库,"A,C",MySQL 和 PostgreSQL 都是数据库,30,技术,1,2,MySQL,Nginx,PostgreSQL,Vite
+                                判断,JWT 常用于前后端分离认证,正确,JWT 常用于前后端分离场景的认证与鉴权,10,技术,1,3,正确,错误,,
+                                填空,请填写当前系统默认管理员用户名,admin,默认管理员用户名为 admin,40,技术,1,4,,,,
+                                """.getBytes(StandardCharsets.UTF_8)
+                )
+        );
+
+        assertEquals(18L, result.bankId());
+        assertEquals(4, result.importedCount());
+        assertEquals(4, result.totalCount());
+        assertEquals(0, result.failedCount());
+        verify(questionItemMapper).insert(argThat((QuestionItemEntity entity) ->
+                "multiple".equals(entity.getQuestionType())
+                        && "A,C".equals(entity.getCorrectAnswer())
+                        && Long.valueOf(1L).equals(entity.getCategoryId())
+        ));
+        verify(questionOptionMapper, times(10)).insert(any(QuestionOptionEntity.class));
+    }
+
+    @Test
     void shouldReturnHeaderErrorWhenRequiredHeaderMissing() {
         QuestionBankImportResultVo result = questionBankService.importQuestionsFromFile(
                 "安全题库",

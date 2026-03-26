@@ -9,4 +9,6 @@ public class ReportQueryDto {
     private String entryType;
     private String startTime;
     private String endTime;
+    private Integer pageNo;
+    private Integer pageSize;
 }

@@ -4,6 +4,7 @@ import type {
   ReviewDetail,
   ReviewHistoryItem,
   ReviewListItem,
+  ReviewQuestionDetail,
   ReviewReopenResult,
   ReviewScoreResult,
 } from '../types/adminReview'
@@ -27,8 +28,16 @@ export function getReviewDetail(sheetId: number) {
   return requestAdminJson<ReviewDetail>(`/admin/review/detail/${sheetId}`)
 }
 
-export function getReviewHistory(payload: { answerItemId: number }) {
-  return requestAdminJson<ReviewHistoryItem[]>('/admin/review/history', {
+export function getReviewQuestions(payload: { sheetId: number; pageNo: number; pageSize: number }) {
+  return requestAdminJson<PageResponse<ReviewQuestionDetail>>('/admin/review/question/list', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function getReviewHistory(payload: { answerItemId: number; pageNo: number; pageSize: number }) {
+  return requestAdminJson<PageResponse<ReviewHistoryItem>>('/admin/review/history', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

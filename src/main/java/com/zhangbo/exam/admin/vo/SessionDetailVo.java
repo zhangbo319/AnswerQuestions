@@ -8,6 +8,8 @@ public record SessionDetailVo(
         String status,
         String bgType,
         String bgValue,
-        Integer manualClosedFlag
+        Integer manualClosedFlag,
+        Integer enableH5Entry,
+        Integer enableSseTrialMode
 ) {
 }

@@ -96,18 +96,19 @@ class AdminReviewControllerTests {
     void shouldReturnReviewHistory() throws Exception {
         doNothing().when(adminPermissionGuard).requirePerm("Bearer token-001", "review:history");
         when(reviewService.history(any(ReviewHistoryQueryDto.class)))
-                .thenReturn(List.of(
+                .thenReturn(new PageResponse<>(1, List.of(
                         new ReviewHistoryItemVo(7001L, 10L, "评委A", 8, "回答较完整", 1, true, "2026-03-23T17:00:00")
-                ));
+                )));
 
         mockMvc.perform(post("/admin/review/history")
                         .header("Authorization", "Bearer token-001")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new ReviewHistoryQueryDto(3001L))))
+                        .content(objectMapper.writeValueAsString(new ReviewHistoryQueryDto(3001L, 1, 10))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data[0].reviewerName").value("评委A"))
-                .andExpect(jsonPath("$.data[0].effective").value(true));
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].reviewerName").value("评委A"))
+                .andExpect(jsonPath("$.data.records[0].effective").value(true));
         verify(adminPermissionGuard).requirePerm("Bearer token-001", "review:history");
     }
 

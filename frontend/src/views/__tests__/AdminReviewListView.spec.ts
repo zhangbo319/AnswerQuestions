@@ -58,7 +58,7 @@ describe('AdminReviewListView', () => {
     })
     expect(wrapper.text()).toContain('张三')
     expect(wrapper.text()).toContain('2')
-    expect(wrapper.text()).toContain('reviewing')
+    expect(wrapper.text()).toContain('评分中')
     expect(wrapper.text()).toContain('H5')
   })
 

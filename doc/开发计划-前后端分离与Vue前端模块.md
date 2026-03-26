@@ -8,6 +8,14 @@
 
 **Tech Stack:** Vue 3、Vite、TypeScript、Vue Router、原生 Fetch、SSE
 
+**当前状态：** 进行中，前端主流程、后台权限骨架和高频管理页已闭环；已新增根目录贡献指南 `AGENTS.md`，本轮继续收口报表页、评分详情页的低频长列表分页与统一后台骨架。
+
+**最近校验：**
+- `cd frontend && npm run test`：通过，34 个测试文件、98 个测试全部通过
+- `cd frontend && npm run build`：通过，最新构建产物为 `dist/assets/index-BuZ8rCwI.css`、`dist/assets/index-BUuKsN2A.js`
+- `./mvnw -q test`：通过
+- `AGENTS.md`：已新增仓库贡献指南，覆盖目录结构、构建命令、测试规范与提交流程
+
 ---
 
 ## Chunk 1: 计划与方向切换
@@ -226,14 +234,150 @@
 - [x] **Step 4: 跑评分页定向测试、前端全量测试、前端构建与后端全量验证**
 - [x] **Step 5: 回填文档与状态**
 
+## Chunk 11: 后台壳风格继续对齐 account 工程
+
+### Task 11: 统一侧栏图标与分组菜单样式
+
+**Files:**
+- Modify: `frontend/package.json`
+- Modify: `frontend/src/App.vue`
+- Modify: `doc/开发计划-前后端分离与Vue前端模块.md`
+
+- [x] **Step 1: 对比 `account/web/admin/src/layouts/AdminLayout.vue` 的侧栏结构与图标样式**
+- [x] **Step 2: 将字母图标替换为矢量小图标，并统一分组头/二级菜单项激活态**
+- [x] **Step 3: 跑前端测试与构建验证**
+
+## Chunk 11: 后台中文化、查询交互与场次背景配置收口
+
+### Task 11: 统一中文下拉、查询按钮、时间组件与题库模板
+
+**Files:**
+- Modify: `frontend/src/App.vue`
+- Modify: `frontend/src/views/AdminSessionEditorView.vue`
+- Modify: `frontend/src/views/AdminSessionDetailView.vue`
+- Modify: `frontend/src/views/AdminCategoryListView.vue`
+- Modify: `frontend/src/views/AdminQuestionBankImportView.vue`
+- Modify: `frontend/src/views/AdminImportJobListView.vue`
+- Modify: `frontend/src/views/AdminExportJobListView.vue`
+- Modify: `frontend/src/views/AdminSendCardBatchListView.vue`
+- Modify: `frontend/src/views/AdminReportView.vue`
+- Modify: `frontend/public/templates/question-bank-import-template.csv`
+- Modify: `src/main/java/com/zhangbo/exam/domain/question/service/QuestionBankServiceImpl.java`
+- Modify: `src/main/java/com/zhangbo/exam/domain/report/service/ReportServiceImpl.java`
+
+- [x] **Step 1: 统一高频下拉展示文案为中文**
+- [x] **Step 2: 修复菜单页统计与场次编辑页测试阻塞**
+- [x] **Step 3: 任务中心拆分为概览指标区、快捷处理区和分组任务区**
+- [x] **Step 4: 导入详情、导出详情、发卡详情列表接入分页组件**
+- [x] **Step 5: 场次详情接收人、题库详情题目、试卷详情规则/题目/发布历史补齐分页**
+- [x] **Step 2: 将列表页刷新/筛选按钮统一为查询**
+- [x] **Step 3: 将时间筛选控件统一为日期时间选择组件**
+- [x] **Step 4: 为场次编辑页补颜色选择与图片上传**
+- [x] **Step 5: 为字典分类页补弹窗新建**
+- [x] **Step 6: 为题库导入页补中文模板与示例题数据**
+- [x] **Step 7: 修复报表时间解析和导入任务空条件查询导致的系统异常**
+
 ## 当前进展补记
 
+- 已完成：管理后台左侧导航壳已改成更接近 RuoYi 的深蓝侧栏 + 白色头部样式，并支持一级菜单折叠、二级菜单展示具体功能入口。
+- 已完成：右侧业务页面已通过统一全局样式收口到更接近 RuoYi 的视觉风格，列表、筛选、详情、表单、表格、按钮统一为浅灰背景、白色卡片、4px 圆角、蓝色主按钮体系。
+- 已完成：后台列表页与详情页的共性版式继续标准化，补齐了筛选栏、工具栏、面板头、信息块、行 hover、高亮反馈等统一规则，使右侧页面更接近 RuoYi 的后台布局语言。
+- 已完成：H5/正式答题端的共享组件样式已同步调整为与后台一致的蓝白风格，去掉原有深色卡片、毛玻璃与橙色强调风格。
+- 已完成：参考 `/Users/zhangbo/work/INKE/code/account/web/admin` 的后台布局进一步收口侧栏与顶栏样式，二级菜单背景、图标块、激活态和品牌区已整体向该工程靠拢。
+- 已完成：后台高频页面的英文辅助抬头文案已清零，统一替换为中文业务语义抬头。
+- 已完成：修复后台用户管理、角色管理分页总数为 `0` 但列表有数据的显示问题，后端分页总数会在分页插件未回填 `total` 时回退到当前页数据量。
+
+## Chunk 12: 后台运行问题修复与导航收口
+
+### Task 12: 修复系统管理 404、列表系统异常与左侧导航样式
+
+**Files:**
+- Modify: `frontend/src/api/adminRequest.ts`
+- Modify: `frontend/vite.config.ts`
+- Modify: `frontend/src/utils/adminAuth.ts`
+- Modify: `frontend/src/App.vue`
+- Create: `frontend/src/api/__tests__/adminRequest.spec.ts`
+
+- [x] **Step 1: 排查任务中心与多列表页“系统异常”根因**
+- [x] **Step 2: 修复 JSON 请求默认未带 `Content-Type` 导致的 `@RequestBody` 异常**
+- [x] **Step 3: 修复 `/admin/system/user|role|menu/**` 未代理导致的 404**
+- [x] **Step 4: 修复分类字典动态菜单仍落到占位页的问题**
+- [x] **Step 5: 优化左侧二级菜单深色背景、图标块和激活态**
+- [x] **Step 6: 重启前端服务并完成真实页面回归验证**
+- 已完成：H5 入口页、H5 结果页、正式准入页、正式结果页、正式答题页底部操作区与任务中心页已完成页面级精修，视觉已不再只依赖全局覆盖。
+- 已完成：题库导入页新增模板下载入口，模板文件位于 `frontend/public/templates/question-bank-import-template.csv`，内置单选、多选、判断、填空四类示例题数据，帮助用户理解导入格式。
 - 已完成：`H5TrialView` 已补齐多次自动重连与递增退避等待，题目流连续失败后仍会继续自动恢复，并在恢复成功后统一提示。
 - 已完成：`ExamAnswerView` 已补齐自动暂存最小频控，避免连续输入时以过高频率触发保存接口。
 - 已完成：`H5TrialView` 已补齐题目流最终失败后的“重试当前题”入口，便于弱网场景手动恢复。
 - 已完成：`ExamAnswerView` 已补齐“保存进行中继续作答”的排队补偿，当前一轮保存完成后会继续同步最新答案。
+- 已完成：导入任务页、导出任务页、发卡批次页已从旧的卡片堆叠布局替换为统一的若依式列表页结构，补齐了头部摘要区、筛选栏、统计指标区、表头说明区和分页信息区。
+- 已完成：报表页、评分列表页已替换为统一的统计页结构，汇总卡、统计面板、统计口径说明和列表版式均已与后台统一风格对齐。
+- 已完成：用户管理、角色管理、菜单管理、分类字典页已替换为统一的系统管理页结构，列表区与编辑区均已改为更接近若依的白底面板、小圆角、蓝色主按钮风格。
+- 已完成：后台高频下拉、状态展示、导入模板文件名与报表导出工作表标题已进一步中文化，降低业务使用门槛。
+- 已完成：场次编辑页在背景类型为颜色时改为颜色选择面板，背景类型为图片时支持本地上传图片并预览。
+- 已完成：列表页查询按钮统一为“查询”，时间筛选统一使用原生日期时间选择组件，支持直接选择日期与时间。
+- 已完成：分类字典页“新建分类”已切换为弹窗新增方式，避免右侧编辑区长期占用列表空间。
+- 已完成：报表页客观题统计和主观题统计已接入统一分页组件，避免长列表整页铺开。
+- 已完成：评分详情页已切换到统一 `admin-page` 骨架，题目侧栏和评分历史都已接入统一分页组件。
+
+## Chunk 43: 高频后台页结构级若依化替换
+
+### Task 43: 统一任务页、统计页与系统管理页结构
+
+**Files:**
+- Modify: `frontend/src/styles/base.css`
+- Modify: `frontend/src/views/AdminImportJobListView.vue`
+- Modify: `frontend/src/views/AdminExportJobListView.vue`
+- Modify: `frontend/src/views/AdminSendCardBatchListView.vue`
+- Modify: `frontend/src/views/AdminReportView.vue`
+- Modify: `frontend/src/views/AdminReviewListView.vue`
+- Modify: `frontend/src/views/AdminUserListView.vue`
+- Modify: `frontend/src/views/AdminRoleListView.vue`
+- Modify: `frontend/src/views/AdminMenuListView.vue`
+- Modify: `frontend/src/views/AdminCategoryListView.vue`
+
+- [x] **Step 1: 扩展统一后台骨架样式，补齐筛选栅格、指标卡、列表行、编辑区通用类**
+- [x] **Step 2: 将导入任务页、导出任务页、发卡批次页替换为若依式列表页结构**
+- [x] **Step 3: 将报表页、评分列表页替换为若依式统计/列表结构**
+- [x] **Step 4: 将用户/角色/菜单/分类字典页替换为若依式系统管理结构**
+- [x] **Step 5: 执行高频页定向测试与前端全量测试**
+- [x] **Step 6: 执行前端 fresh 构建并回填产物信息**
+  Run: `cd frontend && npm run build`
+  Result:
+  - `dist/assets/index-DAZYXDMn.css`
+  - `dist/assets/index-LqY6vCGX.js`
+  - `dist/assets/AdminImportJobListView-CGwMmZIp.css`
+  - `dist/assets/AdminExportJobListView-Dcbq3-e6.css`
+  - `dist/assets/AdminSendCardBatchListView-B5X0DqRq.css`
+  - `dist/assets/AdminReviewListView-C0BuJ5Rz.css`
+  - `dist/assets/AdminUserListView-DvppZ8DS.css`
+  - `dist/assets/AdminRoleListView-B89cpJrA.css`
+  - `dist/assets/AdminMenuListView-CXpsWj25.css`
 - 已执行：`cd frontend && npm run test -- --run src/views/__tests__/H5TrialView.spec.ts src/views/__tests__/ExamAnswerView.spec.ts`
   - H5 多次自动重连与正式答题自动暂存频控相关定向测试通过
+
+## Chunk 44: 低频详情页分页与版式继续收口
+
+### Task 44: 为报表页与评分详情页补齐统一分页和后台骨架
+
+**Files:**
+- Modify: `frontend/src/views/AdminReportView.vue`
+- Modify: `frontend/src/views/AdminReviewDetailView.vue`
+- Modify: `frontend/src/views/__tests__/AdminReportView.spec.ts`
+- Modify: `frontend/src/views/__tests__/AdminReviewDetailView.spec.ts`
+
+- [x] **Step 1: 先写失败测试，覆盖报表统计分页与评分详情题目/历史分页**
+- [x] **Step 2: 为客观题统计和主观题统计接入统一分页组件**
+- [x] **Step 3: 为评分详情题目列表和评分历史接入统一分页组件，并切换到统一后台骨架**
+- [x] **Step 4: 执行定向测试验证红绿转换**
+- [x] **Step 5: 执行前端全量测试与 fresh 构建，并回填最新结果**
+  Run:
+  - `cd frontend && npm run test`
+  - `cd frontend && npm run build`
+  Result:
+  - `34` 个测试文件、`98` 个测试全部通过
+  - `dist/assets/index-BuZ8rCwI.css`
+  - `dist/assets/index-BUuKsN2A.js`
 
 ## Chunk 11: 管理后台前端试卷模块第一版
 
@@ -988,3 +1132,44 @@
 - [x] **Step 2: 在后端评分列表查询中补齐 `entryType` 字段与最小过滤能力**
 - [x] **Step 3: 在前端评分列表页补齐来源列与来源筛选**
 - [x] **Step 4: 跑评分列表定向测试、前端全量测试、前端构建与后端全量验证**
+
+## Chunk 42: 后台登录页与典型列表/详情页版式标准化
+
+### Task 42: 把后台登录页、列表页与详情页进一步统一为更接近 RuoYi 的页面结构
+
+**Files:**
+- Modify: `frontend/src/App.vue`
+- Modify: `frontend/src/styles/base.css`
+- Modify: `frontend/src/views/AdminLoginView.vue`
+- Modify: `frontend/src/views/AdminSessionListView.vue`
+- Modify: `frontend/src/views/AdminPaperListView.vue`
+- Modify: `frontend/src/views/AdminQuestionBankListView.vue`
+- Modify: `frontend/src/views/AdminSessionDetailView.vue`
+- Modify: `frontend/src/views/AdminPaperDetailView.vue`
+- Modify: `frontend/src/views/AdminQuestionBankDetailView.vue`
+- Modify: `doc/开发计划-前后端分离与Vue前端模块.md`
+
+- [x] **Step 1: 统一后台登录页为更接近 RuoYi 的双栏登录布局**
+- [x] **Step 2: 为后台列表页补齐标准表头、分页信息区和统一工具栏版式**
+- [x] **Step 3: 为后台详情页补齐标准摘要卡、操作栏和分组面板版式**
+- [x] **Step 4: 跑后台壳与典型页面定向测试、前端全量测试和前端构建验证**
+- [x] **Step 5: 回填文档与状态**
+
+## Chunk 43: 剩余详情页与编辑页版式标准化
+
+### Task 43: 把导入任务/导出任务/发卡批次详情页与场次/试卷/题库编辑页统一为更接近 RuoYi 的页面结构
+
+**Files:**
+- Modify: `frontend/src/views/AdminImportJobDetailView.vue`
+- Modify: `frontend/src/views/AdminExportJobDetailView.vue`
+- Modify: `frontend/src/views/AdminSendCardBatchDetailView.vue`
+- Modify: `frontend/src/views/AdminSessionEditorView.vue`
+- Modify: `frontend/src/views/AdminPaperEditorView.vue`
+- Modify: `frontend/src/views/AdminQuestionBankEditorView.vue`
+- Modify: `doc/开发计划-前后端分离与Vue前端模块.md`
+
+- [x] **Step 1: 把三个详情页统一为摘要卡 + 标准面板头 + 列表行的后台详情结构**
+- [x] **Step 2: 把三个编辑页统一为 `admin-page` + 标准编辑表单 + 操作区结构**
+- [x] **Step 3: 跑六个页面定向测试验证模板改造无回归**
+- [x] **Step 4: 跑前端全量测试与前端构建验证**
+- [x] **Step 5: 回填开发计划**

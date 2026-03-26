@@ -49,7 +49,7 @@ public class CategoryServiceImpl implements CategoryService {
                 ))
                 .toList();
 
-        return new PageResponse<>(resultPage.getTotal(), records);
+        return new PageResponse<>(resolvePageTotal(resultPage.getTotal(), wrapper, records.size()), records);
     }
 
     @Override
@@ -69,5 +69,18 @@ public class CategoryServiceImpl implements CategoryService {
 
         dictCategoryMapper.updateById(entity);
         return entity.getId();
+    }
+
+    private long resolvePageTotal(Long pageTotal,
+                                  LambdaQueryWrapper<DictCategoryEntity> wrapper,
+                                  int recordSize) {
+        if (pageTotal != null && pageTotal > 0) {
+            return pageTotal;
+        }
+        Long counted = dictCategoryMapper.selectCount(wrapper);
+        if (counted != null && counted > 0) {
+            return counted;
+        }
+        return recordSize;
     }
 }

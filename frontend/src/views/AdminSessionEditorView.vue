@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAdminSessionDetail, saveAdminSession } from '../api/adminSession'
+import { listAdminPapers } from '../api/adminPaper'
+import type { PaperListItem } from '../types/adminPaper'
 
 const route = useRoute()
 const router = useRouter()
@@ -10,6 +12,8 @@ const loading = ref(false)
 const saving = ref(false)
 const errorMessage = ref('')
 const successMessage = ref('')
+const imagePreview = ref('')
+const paperOptions = ref<PaperListItem[]>([])
 const form = reactive({
   paperId: '',
   sessionName: '',
@@ -18,6 +22,17 @@ const form = reactive({
   enableH5Entry: true,
   enableSseTrialMode: true,
 })
+
+async function loadPaperOptions() {
+  const data = await listAdminPapers({
+    keyword: undefined,
+    paperMode: undefined,
+    publishStatus: undefined,
+    pageNo: 1,
+    pageSize: 200,
+  })
+  paperOptions.value = data.records
+}
 
 async function loadSessionDetail() {
   if (!sessionId.value) {
@@ -31,6 +46,7 @@ async function loadSessionDetail() {
     form.sessionName = detail.sessionName
     form.bgType = detail.bgType || 'image'
     form.bgValue = detail.bgValue || ''
+    imagePreview.value = detail.bgType === 'image' ? detail.bgValue || '' : ''
     form.enableH5Entry = detail.enableH5Entry === 1
     form.enableSseTrialMode = detail.enableSseTrialMode === 1
   } catch (error) {
@@ -40,17 +56,39 @@ async function loadSessionDetail() {
   }
 }
 
+watch(
+  () => form.bgType,
+  (bgType) => {
+    if (bgType === 'color') {
+      imagePreview.value = ''
+      if (!form.bgValue || form.bgValue.startsWith('data:') || /^https?:/i.test(form.bgValue)) {
+        form.bgValue = '#409eff'
+      }
+      return
+    }
+    if (bgType === 'image' && form.bgValue.startsWith('#')) {
+      form.bgValue = ''
+    }
+  },
+)
+
 async function submit() {
   saving.value = true
   errorMessage.value = ''
   successMessage.value = ''
   try {
+    if (!form.paperId) {
+      throw new Error('请选择试卷')
+    }
+    if (!form.sessionName.trim()) {
+      throw new Error('请输入场次名称')
+    }
     const savedSessionId = await saveAdminSession({
       id: sessionId.value || null,
       paperId: Number(form.paperId),
       sessionName: form.sessionName.trim(),
       bgType: form.bgType,
-      bgValue: form.bgValue.trim(),
+      bgValue: form.bgType === 'color' ? form.bgValue : form.bgValue.trim(),
       enableH5Entry: form.enableH5Entry ? 1 : 0,
       enableSseTrialMode: form.enableSseTrialMode ? 1 : 0,
     })
@@ -63,26 +101,58 @@ async function submit() {
   }
 }
 
-onMounted(loadSessionDetail)
+function handleImageUpload(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) {
+    return
+  }
+  const reader = new FileReader()
+  reader.onload = () => {
+    const result = String(reader.result || '')
+    form.bgValue = result
+    imagePreview.value = result
+  }
+  reader.readAsDataURL(file)
+}
+
+onMounted(async () => {
+  await loadPaperOptions()
+  await loadSessionDetail()
+})
 </script>
 
 <template>
-  <main class="admin-session-editor">
-    <section class="admin-session-editor__hero">
+  <main class="admin-session-editor admin-page">
+    <section class="admin-session-editor__hero admin-page__hero">
       <div>
-        <p class="admin-session-editor__eyebrow">Admin Session Editor</p>
+        <p class="admin-session-editor__eyebrow admin-page__eyebrow">场次配置维护</p>
         <h1>{{ sessionId ? '编辑场次' : '新建场次' }}</h1>
-        <p class="admin-session-editor__intro">优先收口可直接发布 H5 场次的最小后台操作链。</p>
+        <p class="admin-session-editor__intro admin-page__intro">优先收口可直接发布 H5 场次的最小后台操作链。</p>
       </div>
-      <router-link class="admin-session-editor__link" :to="{ name: 'admin-session-list' }">
-        返回场次列表
-      </router-link>
+      <div class="admin-page__hero-actions">
+        <router-link class="admin-session-editor__link" :to="{ name: 'admin-session-list' }">
+          返回场次列表
+        </router-link>
+      </div>
     </section>
 
-    <section class="admin-session-editor__form">
+    <section class="admin-page__metrics">
+      <div class="admin-page__metric"><span>已选试卷</span><strong>{{ form.paperId || '未选择' }}</strong></div>
+      <div class="admin-page__metric"><span>背景类型</span><strong>{{ form.bgType === 'image' ? '图片背景' : '颜色背景' }}</strong></div>
+      <div class="admin-page__metric"><span>H5 入口</span><strong>{{ form.enableH5Entry ? '开启' : '关闭' }}</strong></div>
+      <div class="admin-page__metric"><span>SSE 试答</span><strong>{{ form.enableSseTrialMode ? '开启' : '关闭' }}</strong></div>
+    </section>
+
+    <section class="admin-session-editor__panel">
       <label>
-        <span>试卷 ID</span>
-        <input data-testid="session-paper-id" v-model="form.paperId" placeholder="paperId" />
+        <span>试卷</span>
+        <select data-testid="session-paper-id" v-model="form.paperId">
+          <option value="">请选择试卷</option>
+          <option v-for="paper in paperOptions" :key="paper.id" :value="String(paper.id)">
+            {{ paper.paperName }} / {{ paper.paperMode === 'exam' ? '考试试卷' : '问卷试卷' }}
+          </option>
+        </select>
       </label>
       <label>
         <span>场次名称</span>
@@ -91,13 +161,23 @@ onMounted(loadSessionDetail)
       <label>
         <span>背景类型</span>
         <select data-testid="session-bg-type" v-model="form.bgType">
-          <option value="image">image</option>
-          <option value="color">color</option>
+          <option value="image">图片</option>
+          <option value="color">颜色</option>
         </select>
       </label>
       <label>
         <span>背景值</span>
-        <input data-testid="session-bg-value" v-model="form.bgValue" placeholder="背景图 URL 或颜色值" />
+        <template v-if="form.bgType === 'color'">
+          <div class="admin-session-editor__color-picker">
+            <input data-testid="session-bg-value" v-model="form.bgValue" type="color" />
+            <span>{{ form.bgValue || '#409eff' }}</span>
+          </div>
+        </template>
+        <template v-else>
+          <input data-testid="session-bg-value" v-model="form.bgValue" placeholder="背景图片地址或 Base64" />
+          <input data-testid="session-bg-image-upload" type="file" accept="image/*" @change="handleImageUpload" />
+          <img v-if="imagePreview" :src="imagePreview" alt="背景预览" class="admin-session-editor__preview" />
+        </template>
       </label>
       <label class="admin-session-editor__check">
         <input data-testid="session-enable-h5" v-model="form.enableH5Entry" type="checkbox" />
@@ -107,9 +187,11 @@ onMounted(loadSessionDetail)
         <input data-testid="session-enable-sse" v-model="form.enableSseTrialMode" type="checkbox" />
         <span>开启 SSE 试答</span>
       </label>
-      <button data-testid="save-session" type="button" class="admin-session-editor__button" :disabled="saving" @click="submit">
-        {{ saving ? '保存中...' : '保存场次' }}
-      </button>
+      <div class="admin-page__editor-actions">
+        <button data-testid="save-session" type="button" class="admin-session-editor__button" :disabled="saving" @click="submit">
+          {{ saving ? '保存中...' : '保存场次' }}
+        </button>
+      </div>
     </section>
 
     <p v-if="loading" class="admin-session-editor__success">正在加载场次详情...</p>
@@ -120,69 +202,68 @@ onMounted(loadSessionDetail)
 
 <style scoped>
 .admin-session-editor {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 1.25rem 1rem 2rem;
+  max-width: 1320px;
+}
+
+.admin-session-editor__panel {
   display: grid;
-  gap: 1rem;
-}
-
-.admin-session-editor__hero,
-.admin-session-editor__form {
-  background: rgba(255, 255, 255, 0.92);
-  border-radius: 1.5rem;
-  padding: 1.25rem;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
-}
-
-.admin-session-editor__hero {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.admin-session-editor__eyebrow {
-  margin: 0;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #2563eb;
-  font-size: 0.82rem;
-}
-
-.admin-session-editor__intro {
-  color: #64748b;
+  gap: 12px;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  padding: 20px;
 }
 
 .admin-session-editor__link,
 .admin-session-editor__button {
-  border-radius: 999px;
-  padding: 0.85rem 1rem;
-  font-weight: 700;
-  background: rgba(241, 245, 249, 0.96);
+  min-height: 32px;
+  padding: 8px 15px;
+  border-radius: 4px;
+  font-weight: 500;
 }
 
-.admin-session-editor__form {
-  display: grid;
+.admin-session-editor__link {
+  border: 1px solid #dcdfe6;
+  background: #fff;
+  color: #606266;
+}
+
+.admin-session-editor__button {
+  border: 1px solid #409eff;
+  background: #409eff;
+  color: #fff;
+}
+
+.admin-session-editor__panel {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.8rem;
 }
 
-.admin-session-editor__form label {
-  display: grid;
-  gap: 0.45rem;
+.admin-session-editor__panel input,
+.admin-session-editor__panel select {
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  padding: 8px 12px;
 }
 
-.admin-session-editor__form input,
-.admin-session-editor__form select {
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 1rem;
-  padding: 0.85rem 0.95rem;
+.admin-session-editor__color-picker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-session-editor__preview {
+  width: 100%;
+  max-height: 160px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid #dcdfe6;
 }
 
 .admin-session-editor__check {
   display: flex !important;
   align-items: center;
   gap: 0.6rem;
+  grid-column: span 1;
 }
 
 .admin-session-editor__success,
@@ -203,10 +284,6 @@ onMounted(loadSessionDetail)
 }
 
 @media (max-width: 768px) {
-  .admin-session-editor__hero,
-  .admin-session-editor__form {
-    grid-template-columns: 1fr;
-    display: grid;
-  }
+  .admin-session-editor__panel { grid-template-columns: 1fr; }
 }
 </style>

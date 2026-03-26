@@ -3,6 +3,10 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { getAdminUserDetail, listAdminUsers, saveAdminUser } from '../api/adminUser'
 import { listAdminRoles } from '../api/adminRole'
 import type { AdminRoleOption, AdminUserListItem, AdminUserSavePayload } from '../types/adminUser'
+import AdminDialog from '../components/AdminDialog.vue'
+import AdminPagination from '../components/AdminPagination.vue'
+import AdminAsideCard from '../components/AdminAsideCard.vue'
+import AdminEmptyState from '../components/AdminEmptyState.vue'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -15,6 +19,8 @@ const roleOptions = ref<AdminRoleOption[]>([])
 const query = reactive({
   keyword: '',
   status: '',
+  pageNo: 1,
+  pageSize: 20,
 })
 
 const form = reactive<AdminUserSavePayload>({
@@ -40,16 +46,8 @@ function resetForm() {
 }
 
 async function loadRoleOptions() {
-  const data = await listAdminRoles({
-    status: 1,
-    pageNo: 1,
-    pageSize: 100,
-  })
-  roleOptions.value = data.records.map((item) => ({
-    id: item.id,
-    roleName: item.roleName,
-    roleKey: item.roleKey,
-  }))
+  const data = await listAdminRoles({ status: 1, pageNo: 1, pageSize: 100 })
+  roleOptions.value = data.records.map((item) => ({ id: item.id, roleName: item.roleName, roleKey: item.roleKey }))
 }
 
 async function loadUsers() {
@@ -59,8 +57,8 @@ async function loadUsers() {
     const data = await listAdminUsers({
       keyword: query.keyword.trim() || undefined,
       status: query.status ? Number(query.status) : undefined,
-      pageNo: 1,
-      pageSize: 20,
+      pageNo: query.pageNo,
+      pageSize: query.pageSize,
     })
     users.value = data.records
     total.value = data.total
@@ -71,20 +69,32 @@ async function loadUsers() {
   }
 }
 
+function handleQuery() {
+  query.pageNo = 1
+  loadUsers()
+}
+
+function updatePageNo(pageNo: number) {
+  query.pageNo = pageNo
+  loadUsers()
+}
+
+function updatePageSize(pageSize: number) {
+  query.pageSize = pageSize
+  query.pageNo = 1
+  loadUsers()
+}
+
 async function openCreate() {
   resetForm()
-  if (!roleOptions.value.length) {
-    await loadRoleOptions()
-  }
+  if (!roleOptions.value.length) await loadRoleOptions()
   drawerVisible.value = true
 }
 
 async function openEdit(userId: number) {
   errorMessage.value = ''
   try {
-    if (!roleOptions.value.length) {
-      await loadRoleOptions()
-    }
+    if (!roleOptions.value.length) await loadRoleOptions()
     const detail = await getAdminUserDetail(userId)
     form.id = detail.id
     form.username = detail.username
@@ -100,15 +110,15 @@ async function openEdit(userId: number) {
   }
 }
 
+function updateRoleIds(values: string[]) {
+  form.roleIds = values.map((value) => Number(value))
+}
+
 async function submit() {
   saving.value = true
   errorMessage.value = ''
   try {
-    await saveAdminUser({
-      ...form,
-      password: form.password || undefined,
-      roleIds: [...form.roleIds],
-    })
+    await saveAdminUser({ ...form, password: form.password || undefined, roleIds: [...form.roleIds] })
     drawerVisible.value = false
     await loadUsers()
   } catch (error) {
@@ -118,84 +128,95 @@ async function submit() {
   }
 }
 
-function updateRoleIds(values: string[]) {
-  form.roleIds = values.map((value) => Number(value))
-}
-
 onMounted(loadUsers)
 </script>
 
 <template>
-  <main class="admin-user-list">
-    <section class="admin-user-list__hero">
+  <main class="admin-user-list admin-page">
+    <section class="admin-user-list__hero admin-page__hero">
       <div>
-        <p class="admin-user-list__eyebrow">Admin Users</p>
+        <p class="admin-user-list__eyebrow admin-page__eyebrow">系统用户管理</p>
         <h1>用户管理</h1>
-        <p class="admin-user-list__intro">维护后台账号、启停状态和角色分配。</p>
+        <p class="admin-user-list__intro admin-page__intro">维护后台账号、启停状态和角色分配。</p>
       </div>
-      <button data-testid="create-user" type="button" class="admin-user-list__button" @click="openCreate">
-        新建用户
-      </button>
+      <div class="admin-page__hero-actions">
+        <button data-testid="create-user" type="button" class="admin-user-list__button" @click="openCreate">新建用户</button>
+      </div>
     </section>
 
     <section class="admin-user-list__filters">
-      <label>
-        <span>关键字</span>
-        <input v-model="query.keyword" placeholder="用户名/昵称" />
-      </label>
-      <label>
-        <span>状态</span>
-        <select v-model="query.status">
-          <option value="">全部</option>
-          <option value="1">启用</option>
-          <option value="0">停用</option>
-        </select>
-      </label>
-      <button type="button" class="admin-user-list__button" @click="loadUsers">刷新</button>
-    </section>
-
-    <section class="admin-user-list__panel">
-      <header class="admin-user-list__panel-header">
-        <h2>用户列表</h2>
-        <span>共 {{ total }} 条</span>
-      </header>
-      <p v-if="loading" class="admin-user-list__tip">正在加载用户列表...</p>
-      <p v-if="errorMessage" class="admin-user-list__error">{{ errorMessage }}</p>
-      <div v-if="users.length" class="admin-user-list__table">
-        <article v-for="item in users" :key="item.id" class="admin-user-list__row">
-          <div class="admin-user-list__main">
-            <strong>{{ item.nickname }}</strong>
-            <p>{{ item.username }}</p>
-          </div>
-          <div><span>状态</span><strong>{{ item.status === 1 ? '启用' : '停用' }}</strong></div>
-          <div><span>超管</span><strong>{{ item.superAdmin === 1 ? '是' : '否' }}</strong></div>
-          <div><span>角色</span><strong>{{ item.roleNames.join(' / ') || '-' }}</strong></div>
-          <div class="admin-user-list__actions">
-            <button type="button" @click="openEdit(item.id)">编辑</button>
-          </div>
-        </article>
+      <div class="admin-page__filters-grid">
+        <label><span>关键字</span><input v-model="query.keyword" placeholder="用户名/昵称" /></label>
+        <label>
+          <span>状态</span>
+          <select v-model="query.status">
+            <option value="">全部</option>
+            <option value="1">启用</option>
+            <option value="0">停用</option>
+          </select>
+        </label>
+        <button type="button" class="admin-user-list__button" @click="handleQuery">查询</button>
       </div>
-      <p v-else-if="!loading" class="admin-user-list__tip">当前没有匹配的用户记录。</p>
     </section>
 
-    <section v-if="drawerVisible" class="admin-user-list__editor">
-      <header class="admin-user-list__panel-header">
-        <h2>{{ editingTitle }}</h2>
-        <button type="button" @click="drawerVisible = false">关闭</button>
-      </header>
-      <div class="admin-user-list__form">
-        <label>
-          <span>用户名</span>
-          <input data-testid="user-username" v-model="form.username" />
-        </label>
-        <label>
-          <span>昵称</span>
-          <input data-testid="user-nickname" v-model="form.nickname" />
-        </label>
-        <label>
-          <span>密码</span>
-          <input data-testid="user-password" v-model="form.password" type="password" placeholder="编辑时可留空" />
-        </label>
+    <section class="admin-page__metrics">
+      <div class="admin-page__metric"><span>当前用户总数</span><strong>{{ total }}</strong></div>
+      <div class="admin-page__metric"><span>当前页启用用户</span><strong>{{ users.filter((item) => item.status === 1).length }}</strong></div>
+      <div class="admin-page__metric"><span>当前页超级管理员</span><strong>{{ users.filter((item) => item.superAdmin === 1).length }}</strong></div>
+    </section>
+
+    <section class="admin-page__split">
+      <section class="admin-user-list__panel">
+        <header class="admin-user-list__panel-header">
+          <h2>用户列表</h2>
+          <span class="admin-page__panel-note">共 {{ total }} 条</span>
+        </header>
+        <p v-if="loading" class="admin-user-list__tip">正在加载用户列表...</p>
+        <p v-if="errorMessage" class="admin-user-list__error">{{ errorMessage }}</p>
+        <div v-if="users.length" class="admin-user-list__table">
+          <div class="admin-page__table-head">
+            <span>昵称 / 用户名 / 状态 / 超管 / 角色</span>
+            <span>右侧直接编辑当前用户</span>
+          </div>
+          <article v-for="item in users" :key="item.id" class="admin-user-list__row admin-page__list-row">
+            <div class="admin-page__list-main">
+              <strong>{{ item.nickname }}</strong>
+              <p>{{ item.username }}</p>
+            </div>
+            <div><span>状态</span><strong class="admin-page__tag">{{ item.status === 1 ? '启用' : '停用' }}</strong></div>
+            <div><span>超管</span><strong>{{ item.superAdmin === 1 ? '是' : '否' }}</strong></div>
+            <div><span>角色</span><strong>{{ item.roleNames.join(' / ') || '-' }}</strong></div>
+            <div class="admin-page__list-actions"><button type="button" @click="openEdit(item.id)">编辑</button></div>
+          </article>
+          <AdminPagination
+            :total="total"
+            :page-no="query.pageNo"
+            :page-size="query.pageSize"
+            :current-size="users.length"
+            @update:page-no="updatePageNo"
+            @update:page-size="updatePageSize"
+          />
+        </div>
+        <AdminEmptyState v-else-if="!loading" text="当前没有匹配的用户记录。" />
+      </section>
+
+      <aside class="admin-page__side-stack">
+        <AdminAsideCard
+          title="使用说明"
+          :items="[
+            '超级管理员拥有全量菜单与按钮权限，建议仅保留少量核心账号。',
+            '普通用户通过角色继承菜单和按钮权限，不建议直接赋予过多角色。',
+            '停用用户会失去后台登录能力，但原有操作日志仍会保留。',
+          ]"
+        />
+      </aside>
+    </section>
+
+    <AdminDialog v-if="drawerVisible" :title="editingTitle" width="760px" @close="drawerVisible = false">
+      <div class="admin-page__editor-form">
+        <label><span>用户名</span><input data-testid="user-username" v-model="form.username" /></label>
+        <label><span>昵称</span><input data-testid="user-nickname" v-model="form.nickname" /></label>
+        <label><span>密码</span><input data-testid="user-password" v-model="form.password" type="password" placeholder="编辑时可留空" /></label>
         <label>
           <span>状态</span>
           <select v-model="form.status">
@@ -210,7 +231,7 @@ onMounted(loadUsers)
             <option :value="1">是</option>
           </select>
         </label>
-        <label>
+        <label class="admin-page__editor-form--full">
           <span>角色</span>
           <select multiple :value="form.roleIds.map(String)" @change="updateRoleIds(Array.from(($event.target as HTMLSelectElement).selectedOptions).map((option) => option.value))">
             <option v-for="role in roleOptions" :key="role.id" :value="String(role.id)">
@@ -219,29 +240,40 @@ onMounted(loadUsers)
           </select>
         </label>
       </div>
-      <footer class="admin-user-list__editor-actions">
+      <footer class="admin-page__editor-actions">
         <button data-testid="save-user" type="button" class="admin-user-list__button" :disabled="saving" @click="submit">
           {{ saving ? '保存中...' : '保存用户' }}
         </button>
       </footer>
-    </section>
+    </AdminDialog>
   </main>
 </template>
 
 <style scoped>
-.admin-user-list { max-width: 72rem; margin: 0 auto; padding: 1.25rem 1rem 2rem; display: grid; gap: 1rem; }
-.admin-user-list__hero,.admin-user-list__filters,.admin-user-list__panel,.admin-user-list__editor { background: rgba(255,255,255,.92); border-radius: 1.5rem; padding: 1.25rem; box-shadow: 0 20px 50px rgba(15,23,42,.08); }
-.admin-user-list__hero,.admin-user-list__panel-header,.admin-user-list__row { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
-.admin-user-list__filters,.admin-user-list__form { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .8rem; }
-.admin-user-list__table { display: grid; gap: .75rem; }
-.admin-user-list__row { padding: 1rem; border-radius: 1rem; background: rgba(248,250,252,.96); }
-.admin-user-list__main p,.admin-user-list__tip { margin: 0; color: #64748b; }
+.admin-user-list { max-width: 1280px; }
+.admin-user-list__hero,
+.admin-user-list__filters,
+.admin-user-list__panel,
+.admin-user-list__editor {
+  background: #fff;
+  border-radius: 4px;
+  padding: 16px 20px;
+  box-shadow: none;
+  border: 1px solid #ebeef5;
+}
+.admin-user-list__hero { min-height: 96px; }
 .admin-user-list__eyebrow { margin: 0; letter-spacing: .16em; text-transform: uppercase; color: #2563eb; font-size: .82rem; }
-.admin-user-list__intro,.admin-user-list__error { margin: .35rem 0 0; }
+.admin-user-list__button,.admin-user-list__panel button { border-radius: 4px; padding: 8px 14px; font-weight: 600; background: #fff; }
+.admin-user-list__panel-header { display: flex; justify-content: space-between; align-items: center; }
+.admin-user-list__row { grid-template-columns: 2fr repeat(3, 1fr) auto; }
+.admin-user-list__tip,.admin-user-list__error { margin: 0; }
 .admin-user-list__error { color: #dc2626; }
-.admin-user-list__button,.admin-user-list__actions button,.admin-user-list__panel-header button { border: 0; border-radius: 999px; padding: .85rem 1rem; font-weight: 700; background: rgba(241,245,249,.96); }
-.admin-user-list__form label,.admin-user-list__filters label { display: grid; gap: .45rem; }
-.admin-user-list__form input,.admin-user-list__form select,.admin-user-list__filters input,.admin-user-list__filters select { border: 1px solid rgba(148,163,184,.28); border-radius: 1rem; padding: .85rem .95rem; }
-.admin-user-list__editor-actions { margin-top: 1rem; display: flex; justify-content: flex-end; }
-@media (max-width: 768px) { .admin-user-list__hero,.admin-user-list__panel-header,.admin-user-list__row,.admin-user-list__filters,.admin-user-list__form { grid-template-columns: 1fr; display: grid; } }
+@media (max-width: 960px) {
+  .admin-user-list__hero,
+  .admin-user-list__row,
+  .admin-user-list__panel-header {
+    grid-template-columns: 1fr;
+    display: grid;
+  }
+}
 </style>

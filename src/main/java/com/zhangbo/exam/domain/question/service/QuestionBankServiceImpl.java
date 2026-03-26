@@ -6,6 +6,7 @@ import com.zhangbo.exam.admin.dto.ImportJobErrorQueryDto;
 import com.zhangbo.exam.admin.dto.ImportJobBatchRetryDto;
 import com.zhangbo.exam.admin.dto.ImportJobQueryDto;
 import com.zhangbo.exam.admin.dto.QuestionBankQueryDto;
+import com.zhangbo.exam.admin.dto.QuestionBankQuestionQueryDto;
 import com.zhangbo.exam.admin.dto.QuestionBankQuestionSaveDto;
 import com.zhangbo.exam.admin.dto.QuestionBankSaveDto;
 import com.zhangbo.exam.admin.vo.ImportJobErrorItemVo;
@@ -118,7 +119,7 @@ public class QuestionBankServiceImpl implements QuestionBankService {
                         bank.getStatus()
                 ))
                 .toList();
-        return new PageResponse<>(resultPage.getTotal(), records);
+        return new PageResponse<>(resolveBankPageTotal(resultPage.getTotal(), wrapper, records.size()), records);
     }
 
     @Override
@@ -155,6 +156,38 @@ public class QuestionBankServiceImpl implements QuestionBankService {
                 bank.getStatus(),
                 questionItems
         );
+    }
+
+    @Override
+    public PageResponse<QuestionBankQuestionItemVo> listQuestions(QuestionBankQuestionQueryDto queryDto) {
+        requireBank(queryDto.bankId());
+        Page<QuestionItemEntity> page = new Page<>(
+                queryDto.pageNo() == null ? 1 : queryDto.pageNo(),
+                queryDto.pageSize() == null ? 10 : queryDto.pageSize()
+        );
+        LambdaQueryWrapper<QuestionItemEntity> wrapper = new LambdaQueryWrapper<QuestionItemEntity>()
+                .eq(QuestionItemEntity::getBankId, queryDto.bankId())
+                .orderByAsc(QuestionItemEntity::getSortNo)
+                .orderByAsc(QuestionItemEntity::getId);
+        Page<QuestionItemEntity> resultPage = questionItemMapper.selectPage(page, wrapper);
+        Map<Long, List<QuestionBankQuestionOptionVo>> optionMap = loadQuestionOptionMap(
+                resultPage.getRecords().stream().map(QuestionItemEntity::getId).toList()
+        );
+        List<QuestionBankQuestionItemVo> records = resultPage.getRecords().stream()
+                .map(question -> new QuestionBankQuestionItemVo(
+                        question.getId(),
+                        question.getQuestionType(),
+                        question.getStem(),
+                        question.getCorrectAnswer(),
+                        question.getAnalysis(),
+                        question.getScore(),
+                        question.getCategoryId(),
+                        question.getRequiredFlag(),
+                        question.getSortNo(),
+                        optionMap.getOrDefault(question.getId(), List.of())
+                ))
+                .toList();
+        return new PageResponse<>(resolveQuestionPageTotal(resultPage.getTotal(), wrapper, records.size()), records);
     }
 
     @Override
@@ -395,7 +428,7 @@ public class QuestionBankServiceImpl implements QuestionBankService {
         );
         LambdaQueryWrapper<ImportJobEntity> wrapper = new LambdaQueryWrapper<ImportJobEntity>()
                 .like(StringUtils.hasText(queryDto.keyword()), ImportJobEntity::getFileName, queryDto.keyword())
-                .in(matchedJobIds != null, ImportJobEntity::getId, matchedJobIds)
+                .in(matchedJobIds != null && !matchedJobIds.isEmpty(), ImportJobEntity::getId, matchedJobIds)
                 .eq(StringUtils.hasText(queryDto.jobStatus()), ImportJobEntity::getJobStatus, queryDto.jobStatus())
                 .eq(StringUtils.hasText(queryDto.bankType()), ImportJobEntity::getBankType, queryDto.bankType())
                 .ge(queryDto.startedAtFrom() != null, ImportJobEntity::getStartedAt, queryDto.startedAtFrom())
@@ -429,7 +462,7 @@ public class QuestionBankServiceImpl implements QuestionBankService {
                     );
                 })
                 .toList();
-        return new PageResponse<>(resultPage.getTotal(), records);
+        return new PageResponse<>(resolveImportJobPageTotal(resultPage.getTotal(), wrapper, records.size()), records);
     }
 
     @Override
@@ -483,7 +516,7 @@ public class QuestionBankServiceImpl implements QuestionBankService {
                         error.getErrorMessage()
                 ))
                 .toList();
-        return new PageResponse<>(resultPage.getTotal(), records);
+        return new PageResponse<>(resolveImportJobErrorPageTotal(resultPage.getTotal(), wrapper, records.size()), records);
     }
 
     @Override
@@ -609,7 +642,7 @@ public class QuestionBankServiceImpl implements QuestionBankService {
         ReportExportJobLogEntity log = new ReportExportJobLogEntity();
         log.setSessionId(null);
         log.setPaperId(null);
-        log.setOperatorId(0L);
+        log.setOperatorId(null);
         log.setOperationType(operationType);
         log.setTargetType(targetType);
         log.setTargetId(targetId);
@@ -622,6 +655,58 @@ public class QuestionBankServiceImpl implements QuestionBankService {
             return "";
         }
         return value.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private long resolveBankPageTotal(Long pageTotal,
+                                      LambdaQueryWrapper<QuestionBankEntity> wrapper,
+                                      int recordSize) {
+        if (pageTotal != null && pageTotal > 0) {
+            return pageTotal;
+        }
+        Long counted = questionBankMapper.selectCount(wrapper);
+        if (counted != null && counted > 0) {
+            return counted;
+        }
+        return recordSize;
+    }
+
+    private long resolveImportJobPageTotal(Long pageTotal,
+                                           LambdaQueryWrapper<ImportJobEntity> wrapper,
+                                           int recordSize) {
+        if (pageTotal != null && pageTotal > 0) {
+            return pageTotal;
+        }
+        Long counted = importJobMapper.selectCount(wrapper);
+        if (counted != null && counted > 0) {
+            return counted;
+        }
+        return recordSize;
+    }
+
+    private long resolveImportJobErrorPageTotal(Long pageTotal,
+                                                LambdaQueryWrapper<ImportJobErrorEntity> wrapper,
+                                                int recordSize) {
+        if (pageTotal != null && pageTotal > 0) {
+            return pageTotal;
+        }
+        Long counted = importJobErrorMapper.selectCount(wrapper);
+        if (counted != null && counted > 0) {
+            return counted;
+        }
+        return recordSize;
+    }
+
+    private long resolveQuestionPageTotal(Long pageTotal,
+                                          LambdaQueryWrapper<QuestionItemEntity> wrapper,
+                                          int recordSize) {
+        if (pageTotal != null && pageTotal > 0) {
+            return pageTotal;
+        }
+        Long counted = questionItemMapper.selectCount(wrapper);
+        if (counted != null && counted > 0) {
+            return counted;
+        }
+        return recordSize;
     }
 
     private Map<Long, List<QuestionBankQuestionOptionVo>> loadQuestionOptionMap(List<Long> questionIds) {
@@ -748,7 +833,7 @@ public class QuestionBankServiceImpl implements QuestionBankService {
 
     private RowValidationResult validateQuestionItem(Map<String, String> row, int defaultSortNo) {
         List<RowValidationError> errors = new ArrayList<>();
-        String questionType = requiredValue(row, "questiontype", errors);
+        String questionType = normalizeQuestionType(requiredValue(row, "questiontype", errors));
         String stem = requiredValue(row, "stem", errors);
         String correctAnswer = nullableValue(row, "correctanswer");
         Integer score = parsePositiveInteger(nullableValue(row, "score"), "score", errors);
@@ -840,6 +925,21 @@ public class QuestionBankServiceImpl implements QuestionBankService {
                 .toList();
     }
 
+    private String normalizeQuestionType(String questionType) {
+        if (!StringUtils.hasText(questionType)) {
+            return questionType;
+        }
+        String value = questionType.trim().toLowerCase();
+        return switch (value) {
+            case "single", "单选", "单选题" -> "single";
+            case "multiple", "多选", "多选题" -> "multiple";
+            case "judge", "判断", "判断题" -> "judge";
+            case "blank", "填空", "填空题" -> "blank";
+            case "subjective", "主观", "主观题", "问答", "问答题" -> "subjective";
+            default -> questionType.trim();
+        };
+    }
+
     private List<QuestionBankImportResultVo.ImportErrorItem> validateHeaders(List<String> headers, String bankType) {
         Set<String> normalizedHeaders = headers.stream()
                 .map(this::normalizeHeader)
@@ -893,11 +993,31 @@ public class QuestionBankServiceImpl implements QuestionBankService {
     }
 
     private List<String> parseCsvLine(String line) {
-        String[] parts = line.split(",", -1);
-        List<String> values = new ArrayList<>(parts.length);
-        for (String part : parts) {
-            values.add(part == null ? "" : part.trim());
+        List<String> values = new ArrayList<>();
+        if (line == null) {
+            return values;
         }
+        StringBuilder current = new StringBuilder();
+        boolean inQuotes = false;
+        for (int index = 0; index < line.length(); index++) {
+            char currentChar = line.charAt(index);
+            if (currentChar == '"') {
+                if (inQuotes && index + 1 < line.length() && line.charAt(index + 1) == '"') {
+                    current.append('"');
+                    index++;
+                    continue;
+                }
+                inQuotes = !inQuotes;
+                continue;
+            }
+            if (currentChar == ',' && !inQuotes) {
+                values.add(current.toString().trim());
+                current.setLength(0);
+                continue;
+            }
+            current.append(currentChar);
+        }
+        values.add(current.toString().trim());
         return values;
     }
 
@@ -965,7 +1085,27 @@ public class QuestionBankServiceImpl implements QuestionBankService {
     }
 
     private String normalizeHeader(String header) {
-        return header == null ? "" : header.replace(" ", "").replace("_", "").toLowerCase();
+        if (header == null) {
+            return "";
+        }
+        String normalized = header.replace(" ", "").replace("_", "").toLowerCase();
+        return switch (normalized) {
+            case "题型" -> "questiontype";
+            case "题干" -> "stem";
+            case "正确答案", "答案" -> "correctanswer";
+            case "解析" -> "analysis";
+            case "分值" -> "score";
+            case "分类编码" -> "categorycode";
+            case "是否必答" -> "requiredflag";
+            case "排序" -> "sortno";
+            case "选项a" -> "optiona";
+            case "选项b" -> "optionb";
+            case "选项c" -> "optionc";
+            case "选项d" -> "optiond";
+            case "选项e" -> "optione";
+            case "选项f" -> "optionf";
+            default -> normalized;
+        };
     }
 
     private String displayColumnName(String normalizedColumnName) {
@@ -1066,6 +1206,11 @@ public class QuestionBankServiceImpl implements QuestionBankService {
             var category = dictCategoryMapper.selectOne(new LambdaQueryWrapper<com.zhangbo.exam.domain.category.entity.DictCategoryEntity>()
                     .eq(com.zhangbo.exam.domain.category.entity.DictCategoryEntity::getCode, categoryCodeValue)
                     .last("LIMIT 1"));
+            if (category == null) {
+                category = dictCategoryMapper.selectOne(new LambdaQueryWrapper<com.zhangbo.exam.domain.category.entity.DictCategoryEntity>()
+                        .eq(com.zhangbo.exam.domain.category.entity.DictCategoryEntity::getName, categoryCodeValue)
+                        .last("LIMIT 1"));
+            }
             if (category == null) {
                 errors.add(new RowValidationError("categorycode", "题目分类不存在"));
                 return null;

@@ -13,6 +13,7 @@ const publishCheckAdminSession = vi.fn()
 const publishAdminSession = vi.fn()
 const closeAdminSession = vi.fn()
 const importAdminSessionReceivers = vi.fn()
+const importAdminSessionReceiversByFile = vi.fn()
 const sendAdminSessionCards = vi.fn()
 
 vi.mock('../../api/adminSession', () => ({
@@ -22,6 +23,7 @@ vi.mock('../../api/adminSession', () => ({
   publishAdminSession,
   closeAdminSession,
   importAdminSessionReceivers,
+  importAdminSessionReceiversByFile,
 }))
 
 vi.mock('../../api/adminSessionSendCard', () => ({
@@ -42,6 +44,7 @@ describe('AdminSessionDetailView', () => {
     publishAdminSession.mockReset()
     closeAdminSession.mockReset()
     importAdminSessionReceivers.mockReset()
+    importAdminSessionReceiversByFile.mockReset()
     sendAdminSessionCards.mockReset()
   })
 
@@ -298,5 +301,88 @@ describe('AdminSessionDetailView', () => {
       receiverUserIds: [],
     })
     expect(wrapper.text()).toContain('发卡已提交')
+  })
+
+  it('应支持在详情页上传 Excel 导入接收人', async () => {
+    getAdminSessionDetail.mockResolvedValue({
+      id: 101,
+      paperId: 11,
+      sessionName: '三月竞赛',
+      sessionCode: 'S-20260324001',
+      status: 'published',
+      bgType: 'image',
+      bgValue: 'https://example.com/bg.png',
+      manualClosedFlag: 0,
+      enableH5Entry: 1,
+      enableSseTrialMode: 1,
+    })
+    listAdminSessionReceivers
+      .mockResolvedValueOnce({
+        total: 0,
+        records: [],
+      })
+      .mockResolvedValueOnce({
+        total: 1,
+        records: [
+          {
+            receiverId: 9002,
+            userId: 1002,
+            userName: '李四',
+            employeeNo: 'E002',
+            departmentName: '运营部',
+            receiveStatus: 'pending',
+            answerStatus: 'not_started',
+            cardMessageId: '',
+            receiveTime: '',
+            sendErrorMessage: '',
+            sendErrorCode: null,
+          },
+        ],
+      })
+    importAdminSessionReceiversByFile.mockResolvedValue({
+      sessionId: 101,
+      importedCount: 1,
+      totalCount: 1,
+      success: true,
+    })
+
+    const { default: AdminSessionDetailView } = await import('../AdminSessionDetailView.vue')
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/admin/sessions', name: 'admin-session-list', component: defineComponent({ template: '<div>list</div>' }) },
+        { path: '/admin/sessions/:sessionId/edit', name: 'admin-session-edit', component: defineComponent({ template: '<div>edit</div>' }) },
+        { path: '/admin/send-card-batches', name: 'admin-send-card-batch-list', component: defineComponent({ template: '<div>batches</div>' }) },
+        { path: '/admin/reports/:sessionId', name: 'admin-report', component: defineComponent({ template: '<div>report</div>' }) },
+        { path: '/admin/reviews/:sessionId', name: 'admin-review-list', component: defineComponent({ template: '<div>review</div>' }) },
+        { path: '/admin/sessions/:sessionId', name: 'admin-session-detail', component: AdminSessionDetailView },
+      ],
+    })
+    router.push({ name: 'admin-session-detail', params: { sessionId: '101' } })
+    await router.isReady()
+
+    const wrapper = mount(AdminSessionDetailView, {
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    const file = new File(['excel-content'], 'receivers.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    })
+    const fileInput = wrapper.get('[data-testid="receiver-excel-file"]')
+    Object.defineProperty(fileInput.element, 'files', {
+      value: [file],
+      configurable: true,
+    })
+    await fileInput.trigger('change')
+    await wrapper.get('[data-testid="import-receivers-file"]').trigger('click')
+    await flushPromises()
+
+    expect(importAdminSessionReceiversByFile).toHaveBeenCalledWith({
+      sessionId: 101,
+      file,
+    })
+    expect(wrapper.text()).toContain('已通过 Excel 导入 1 / 1 个接收人')
+    expect(wrapper.text()).toContain('李四')
   })
 })

@@ -58,7 +58,7 @@ defineProps<{
   font-size: 0.8rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: #c2410c;
+  color: #409eff;
 }
 
 .user-flow-shell h1 {
@@ -81,11 +81,11 @@ defineProps<{
 
 .user-flow-shell__timer,
 .user-flow-shell__identity {
-  border-radius: 1.1rem;
+  border-radius: 6px;
   padding: 0.85rem 1rem;
-  background: rgba(255, 255, 255, 0.84);
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.08);
+  background: #fff;
+  border: 1px solid #dcdfe6;
+  box-shadow: none;
 }
 
 .user-flow-shell__timer {

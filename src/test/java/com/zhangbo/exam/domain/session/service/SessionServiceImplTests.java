@@ -65,7 +65,7 @@ class SessionServiceImplTests {
         });
 
         Long sessionId = sessionService.save(new SessionSaveDto(
-                null, 1001L, "2026年第一场竞赛", "image", "https://example.com/bg.png"
+                null, 1001L, "2026年第一场竞赛", "image", "https://example.com/bg.png", 1, 1
         ));
 
         assertEquals(2001L, sessionId);
@@ -73,6 +73,8 @@ class SessionServiceImplTests {
         verify(examSessionMapper).insert(captor.capture());
         assertEquals("draft", captor.getValue().getStatus());
         assertEquals(0, captor.getValue().getManualClosedFlag());
+        assertEquals(1, captor.getValue().getEnableH5Entry());
+        assertEquals(1, captor.getValue().getEnableSseTrialMode());
         assertNotNull(captor.getValue().getSessionCode());
         ArgumentCaptor<ReportExportJobLogEntity> logCaptor = ArgumentCaptor.forClass(ReportExportJobLogEntity.class);
         verify(reportExportJobLogMapper).insert(logCaptor.capture());
@@ -88,7 +90,7 @@ class SessionServiceImplTests {
         when(examSessionMapper.selectById(2001L)).thenReturn(session);
 
         Long sessionId = sessionService.save(new SessionSaveDto(
-                2001L, 1001L, "更新后的场次", "color", "#ffffff"
+                2001L, 1001L, "更新后的场次", "color", "#ffffff", 1, 0
         ));
 
         assertEquals(2001L, sessionId);
@@ -96,6 +98,8 @@ class SessionServiceImplTests {
         verify(examSessionMapper).updateById(captor.capture());
         assertEquals("更新后的场次", captor.getValue().getSessionName());
         assertEquals("color", captor.getValue().getBgType());
+        assertEquals(1, captor.getValue().getEnableH5Entry());
+        assertEquals(0, captor.getValue().getEnableSseTrialMode());
     }
 
     @Test
@@ -104,7 +108,7 @@ class SessionServiceImplTests {
         when(examSessionMapper.selectById(2001L)).thenReturn(buildSession("published"));
 
         assertThrows(BizException.class, () -> sessionService.save(new SessionSaveDto(
-                2001L, 1001L, "更新后的场次", "color", "#ffffff"
+                2001L, 1001L, "更新后的场次", "color", "#ffffff", 0, 0
         )));
     }
 

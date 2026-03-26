@@ -128,7 +128,7 @@ function resolveAdminComponent(componentPath: string) {
     AdminReviewListView: () => import('../views/AdminReviewListView.vue'),
     AdminSendCardBatchListView: () => import('../views/AdminSendCardBatchListView.vue'),
     AdminImportJobListView: () => import('../views/AdminImportJobListView.vue'),
-    AdminCategoryListView: () => import('../views/AdminPlaceholderView.vue'),
+    AdminCategoryListView: () => import('../views/AdminCategoryListView.vue'),
     AdminUserListView: () => import('../views/AdminUserListView.vue'),
     AdminRoleListView: () => import('../views/AdminRoleListView.vue'),
     AdminMenuListView: () => import('../views/AdminMenuListView.vue'),

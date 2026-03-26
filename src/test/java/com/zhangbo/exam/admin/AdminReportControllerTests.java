@@ -16,6 +16,7 @@ import com.zhangbo.exam.admin.vo.ReportExportResultVo;
 import com.zhangbo.exam.admin.vo.ReportQuestionStatVo;
 import com.zhangbo.exam.admin.vo.ReportSubjectiveStatVo;
 import com.zhangbo.exam.admin.vo.ReportSummaryVo;
+import com.zhangbo.exam.common.api.PageResponse;
 import com.zhangbo.exam.domain.auth.service.AdminPermissionGuard;
 import com.zhangbo.exam.domain.report.service.ReportService;
 import org.junit.jupiter.api.Test;
@@ -83,18 +84,19 @@ class AdminReportControllerTests {
     @Test
     void shouldReturnQuestionStats() throws Exception {
         doNothing().when(adminPermissionGuard).requirePerm("Bearer token-001", "report:refresh");
-        when(reportService.questionStats(eq(2001L), any(ReportQueryDto.class))).thenReturn(List.of(
+        when(reportService.questionStats(eq(2001L), any(ReportQueryDto.class))).thenReturn(new PageResponse<>(1, List.of(
                 new ReportQuestionStatVo(3001L, "single", 0.8, 0.2, Map.of("A", 50, "B", 30))
-        ));
+        )));
 
         mockMvc.perform(get("/admin/report/question-stat/2001")
                         .header("Authorization", "Bearer token-001")
                         .param("departmentId", "od-1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data[0].paperQuestionId").value(3001))
-                .andExpect(jsonPath("$.data[0].correctRate").value(0.8))
-                .andExpect(jsonPath("$.data[0].optionDistribution.A").value(50));
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].paperQuestionId").value(3001))
+                .andExpect(jsonPath("$.data.records[0].correctRate").value(0.8))
+                .andExpect(jsonPath("$.data.records[0].optionDistribution.A").value(50));
 
         verify(reportService).questionStats(eq(2001L), argThat(dto ->
                 "od-1".equals(dto.getDepartmentId())
@@ -106,7 +108,7 @@ class AdminReportControllerTests {
     void shouldExportReportWorkbook() throws Exception {
         doNothing().when(adminPermissionGuard).requirePerm("Bearer token-001", "report:export");
         when(reportService.export(eq(2001L), any(ReportQueryDto.class))).thenReturn(
-                new ReportExportResultVo("report-2001.xlsx", "/tmp/report-2001.xlsx", true)
+                new ReportExportResultVo("报表导出-2001.xlsx", "/tmp/report-2001.xlsx", true)
         );
 
         mockMvc.perform(get("/admin/report/export/2001")
@@ -114,7 +116,7 @@ class AdminReportControllerTests {
                         .param("departmentId", "od-1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.fileName").value("report-2001.xlsx"))
+                .andExpect(jsonPath("$.data.fileName").value("报表导出-2001.xlsx"))
                 .andExpect(jsonPath("$.data.success").value(true));
 
         verify(reportService).export(eq(2001L), argThat(dto ->
@@ -126,9 +128,9 @@ class AdminReportControllerTests {
     @Test
     void shouldReturnSubjectiveQuestionStats() throws Exception {
         doNothing().when(adminPermissionGuard).requirePerm("Bearer token-001", "report:refresh");
-        when(reportService.subjectiveQuestionStats(eq(2001L), any(ReportQueryDto.class))).thenReturn(List.of(
+        when(reportService.subjectiveQuestionStats(eq(2001L), any(ReportQueryDto.class))).thenReturn(new PageResponse<>(1, List.of(
                 new ReportSubjectiveStatVo(3002L, "subjective", 2, 1, 7, 8, 6)
-        ));
+        )));
 
         mockMvc.perform(get("/admin/report/question-subjective-stat/2001")
                         .header("Authorization", "Bearer token-001")
@@ -137,10 +139,11 @@ class AdminReportControllerTests {
                         .param("endTime", "2026-03-31 23:59:59"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data[0].paperQuestionId").value(3002))
-                .andExpect(jsonPath("$.data[0].reviewedCount").value(2))
-                .andExpect(jsonPath("$.data[0].pendingCount").value(1))
-                .andExpect(jsonPath("$.data[0].avgScore").value(7));
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].paperQuestionId").value(3002))
+                .andExpect(jsonPath("$.data.records[0].reviewedCount").value(2))
+                .andExpect(jsonPath("$.data.records[0].pendingCount").value(1))
+                .andExpect(jsonPath("$.data.records[0].avgScore").value(7));
 
         verify(reportService).subjectiveQuestionStats(eq(2001L), argThat(dto ->
                 "od-1".equals(dto.getDepartmentId())

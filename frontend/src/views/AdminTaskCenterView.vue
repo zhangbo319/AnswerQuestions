@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import AdminAsideCard from '../components/AdminAsideCard.vue'
 import { batchRetryImportJobs, listImportJobs } from '../api/adminImportJob'
 import { batchRetryReportExportJobs, listReportExportJobs } from '../api/adminExportJob'
 import { batchRetrySendCards, listSendCardBatchLogs, listSendCardBatches } from '../api/adminSessionSendCard'
@@ -191,119 +192,132 @@ onMounted(loadTaskCenter)
 </script>
 
 <template>
-  <main class="admin-task-center">
-    <section class="admin-task-center__hero">
+  <main class="admin-task-center admin-page">
+    <section class="admin-task-center__hero admin-page__hero">
       <div>
-        <p class="admin-task-center__eyebrow">Admin Task Center</p>
+        <p class="admin-task-center__eyebrow admin-page__eyebrow">任务中心总览</p>
         <h1>任务中心</h1>
-        <p class="admin-task-center__intro">集中查看导入任务、发卡批次和导出任务，适合分享和巡检当前后台执行状态。</p>
+        <p class="admin-task-center__intro admin-page__intro">集中查看导入任务、发卡批次和导出任务，适合分享和巡检当前后台执行状态。</p>
       </div>
-      <button type="button" class="admin-task-center__button" @click="loadTaskCenter">刷新全部任务</button>
+      <button type="button" class="admin-task-center__button" @click="loadTaskCenter">查询</button>
     </section>
 
     <p v-if="loading" class="admin-task-center__tip">正在加载任务中心...</p>
     <p v-if="errorMessage" class="admin-task-center__error">{{ errorMessage }}</p>
     <p v-if="actionMessage" class="admin-task-center__success">{{ actionMessage }}</p>
 
-    <section class="admin-task-center__grid">
-      <article class="admin-task-center__panel admin-task-center__panel--summary">
-        <header class="admin-task-center__panel-header">
-          <div>
-            <h2>异常任务速览</h2>
-            <span>面向分享与巡检的快捷入口</span>
-          </div>
-          <button
-            v-if="canRetryTasks"
-            data-testid="task-center-retry-all"
-            type="button"
-            class="admin-task-center__button"
-            :disabled="!totalFailedCount"
-            @click="retryAllFailedTasks"
-          >
-            一键处理全部异常任务
-          </button>
-        </header>
-        <div class="admin-task-center__summary-grid">
-          <article class="admin-task-center__summary-card admin-task-center__summary-card--total">
-            <strong>待处理异常任务</strong>
-            <span>{{ totalFailedCount }} 条</span>
-          </article>
-          <router-link
-            class="admin-task-center__summary-card"
-            data-testid="task-center-failed-import-link"
-            :to="{ name: 'admin-import-job-list', query: { jobStatus: 'failed' } }"
-          >
-            <strong>失败导入</strong>
-            <span>{{ failedImportTotal }} 条</span>
-          </router-link>
-          <button
-            v-if="canRetryTasks"
-            data-testid="task-center-retry-imports"
-            type="button"
-            class="admin-task-center__summary-action"
-            :disabled="!failedImportJobs.length"
-            @click="retryFailedImports"
-          >
-            一键重试最近失败导入
-          </button>
-          <router-link
-            class="admin-task-center__summary-card"
-            data-testid="task-center-failed-batch-link"
-            :to="{ name: 'admin-send-card-batch-list', query: { batchStatus: 'partial_failed' } }"
-          >
-            <strong>失败发卡</strong>
-            <span>{{ failedBatchTotal }} 条</span>
-          </router-link>
-          <button
-            v-if="canRetryTasks"
-            data-testid="task-center-retry-send-cards"
-            type="button"
-            class="admin-task-center__summary-action"
-            :disabled="!failedSendCardBatches.length"
-            @click="retryFailedSendCards"
-          >
-            一键重试最近失败发卡
-          </button>
-          <router-link
-            class="admin-task-center__summary-card"
-            data-testid="task-center-failed-export-link"
-            :to="{ name: 'admin-export-job-list', query: { jobStatus: 'failed' } }"
-          >
-            <strong>失败导出</strong>
-            <span>{{ failedExportTotal }} 条</span>
-          </router-link>
-          <button
-            v-if="canRetryTasks"
-            data-testid="task-center-retry-exports"
-            type="button"
-            class="admin-task-center__summary-action"
-            :disabled="!failedExportJobs.length"
-            @click="retryFailedExports"
-          >
-            一键重试最近失败导出
-          </button>
+    <section class="admin-task-center__overview admin-task-center__panel">
+      <header class="admin-task-center__panel-header">
+        <div>
+          <h2>系统任务概览</h2>
+          <span>先看指标，再决定处理动作</span>
         </div>
-        <div class="admin-task-center__trend-grid">
-          <article class="admin-task-center__trend-card">
-            <strong>异常率概览</strong>
-            <span>帮助快速判断当前任务健康度</span>
-          </article>
-          <article class="admin-task-center__trend-card">
-            <strong>导入异常率</strong>
-            <span>{{ importFailureRate }}</span>
-          </article>
-          <article class="admin-task-center__trend-card">
-            <strong>发卡异常率</strong>
-            <span>{{ batchFailureRate }}</span>
-          </article>
-          <article class="admin-task-center__trend-card">
-            <strong>导出异常率</strong>
-            <span>{{ exportFailureRate }}</span>
-          </article>
-        </div>
-      </article>
+      </header>
+      <div class="admin-task-center__summary-grid">
+        <article class="admin-task-center__summary-card admin-task-center__summary-card--total">
+          <strong>待处理异常任务</strong>
+          <span>{{ totalFailedCount }} 条</span>
+        </article>
+        <router-link
+          class="admin-task-center__summary-card"
+          data-testid="task-center-failed-import-link"
+          :to="{ name: 'admin-import-job-list', query: { jobStatus: 'failed' } }"
+        >
+          <strong>失败导入</strong>
+          <span>{{ failedImportTotal }} 条</span>
+        </router-link>
+        <router-link
+          class="admin-task-center__summary-card"
+          data-testid="task-center-failed-batch-link"
+          :to="{ name: 'admin-send-card-batch-list', query: { batchStatus: 'partial_failed' } }"
+        >
+          <strong>失败发卡</strong>
+          <span>{{ failedBatchTotal }} 条</span>
+        </router-link>
+        <router-link
+          class="admin-task-center__summary-card"
+          data-testid="task-center-failed-export-link"
+          :to="{ name: 'admin-export-job-list', query: { jobStatus: 'failed' } }"
+        >
+          <strong>失败导出</strong>
+          <span>{{ failedExportTotal }} 条</span>
+        </router-link>
+      </div>
+      <div class="admin-task-center__trend-grid">
+        <article class="admin-task-center__trend-card">
+          <strong>异常率概览</strong>
+          <span>帮助快速判断当前任务健康度</span>
+        </article>
+        <article class="admin-task-center__trend-card">
+          <strong>导入异常率</strong>
+          <span>{{ importFailureRate }}</span>
+        </article>
+        <article class="admin-task-center__trend-card">
+          <strong>发卡异常率</strong>
+          <span>{{ batchFailureRate }}</span>
+        </article>
+        <article class="admin-task-center__trend-card">
+          <strong>导出异常率</strong>
+          <span>{{ exportFailureRate }}</span>
+        </article>
+      </div>
+    </section>
 
-      <article class="admin-task-center__panel">
+    <section class="admin-task-center__actions admin-task-center__panel">
+      <header class="admin-task-center__panel-header">
+        <div>
+          <h2>快捷处理</h2>
+          <span>操作按钮与指标拆开，避免混排</span>
+        </div>
+      </header>
+      <div class="admin-task-center__action-grid">
+        <button
+          v-if="canRetryTasks"
+          data-testid="task-center-retry-all"
+          type="button"
+          class="admin-task-center__button"
+          :disabled="!totalFailedCount"
+          @click="retryAllFailedTasks"
+        >
+          一键处理全部异常任务
+        </button>
+        <button
+          v-if="canRetryTasks"
+          data-testid="task-center-retry-imports"
+          type="button"
+          class="admin-task-center__summary-action"
+          :disabled="!failedImportJobs.length"
+          @click="retryFailedImports"
+        >
+          一键重试最近失败导入
+        </button>
+        <button
+          v-if="canRetryTasks"
+          data-testid="task-center-retry-send-cards"
+          type="button"
+          class="admin-task-center__summary-action"
+          :disabled="!failedSendCardBatches.length"
+          @click="retryFailedSendCards"
+        >
+          一键重试最近失败发卡
+        </button>
+        <button
+          v-if="canRetryTasks"
+          data-testid="task-center-retry-exports"
+          type="button"
+          class="admin-task-center__summary-action"
+          :disabled="!failedExportJobs.length"
+          @click="retryFailedExports"
+        >
+          一键重试最近失败导出
+        </button>
+      </div>
+    </section>
+
+    <section class="admin-page__split">
+      <div class="admin-page__side-stack">
+        <section class="admin-task-center__grid">
+          <article class="admin-task-center__panel">
         <header class="admin-task-center__panel-header">
           <div>
             <h2>题库导入任务</h2>
@@ -333,9 +347,9 @@ onMounted(loadTaskCenter)
             <span>{{ item.fileName }} / {{ item.failedRows }} 条失败</span>
           </router-link>
         </div>
-      </article>
+          </article>
 
-      <article class="admin-task-center__panel">
+          <article class="admin-task-center__panel">
         <header class="admin-task-center__panel-header">
           <div>
             <h2>发卡批次</h2>
@@ -365,9 +379,9 @@ onMounted(loadTaskCenter)
             <span>失败 {{ item.failedCount }} 条 / {{ item.latestRawErrorCode || item.latestErrorMessage || '-' }}</span>
           </router-link>
         </div>
-      </article>
+          </article>
 
-      <article class="admin-task-center__panel">
+          <article class="admin-task-center__panel">
         <header class="admin-task-center__panel-header">
           <div>
             <h2>导出任务</h2>
@@ -397,7 +411,37 @@ onMounted(loadTaskCenter)
             <span>session {{ item.sessionId }} / {{ item.exportType }}</span>
           </router-link>
         </div>
-      </article>
+          </article>
+        </section>
+      </div>
+
+      <div class="admin-page__side-stack">
+        <AdminAsideCard
+          title="巡检建议"
+          description="建议先查看异常率，再处理失败任务，最后进入详情页核对错误明细。"
+          :items="[
+            '导入失败优先确认模板和字段映射。',
+            '发卡失败优先查看批次日志里的错误码与原始错误码。',
+            '导出失败建议先查日志，再决定重试还是取消。'
+          ]"
+        />
+        <AdminAsideCard title="当前总览" description="这里汇总最近任务总量，适合和中间分组任务区交叉查看。">
+          <div class="admin-task-center__aside-metrics">
+            <div class="admin-page__metric">
+              <span>导入总量</span>
+              <strong>{{ importTotal }}</strong>
+            </div>
+            <div class="admin-page__metric">
+              <span>发卡总量</span>
+              <strong>{{ batchTotal }}</strong>
+            </div>
+            <div class="admin-page__metric">
+              <span>导出总量</span>
+              <strong>{{ exportTotal }}</strong>
+            </div>
+          </div>
+        </AdminAsideCard>
+      </div>
     </section>
   </main>
 </template>
@@ -413,10 +457,11 @@ onMounted(loadTaskCenter)
 
 .admin-task-center__hero,
 .admin-task-center__panel {
-  background: rgba(255, 255, 255, 0.92);
-  border-radius: 1.5rem;
+  background: #fff;
+  border-radius: 4px;
   padding: 1.25rem;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+  border: 1px solid #ebeef5;
+  box-shadow: none;
 }
 
 .admin-task-center__hero {
@@ -434,21 +479,29 @@ onMounted(loadTaskCenter)
 }
 
 .admin-task-center__intro {
-  color: #64748b;
+  color: #909399;
 }
 
 .admin-task-center__button,
 .admin-task-center__link {
-  border-radius: 999px;
+  border-radius: 4px;
   padding: 0.75rem 1rem;
-  font-weight: 700;
-  background: rgba(241, 245, 249, 0.96);
+  font-weight: 500;
+  background: #fff;
+  border: 1px solid #dcdfe6;
+  color: #606266;
 }
 
 .admin-task-center__grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
+}
+
+.admin-task-center__aside-metrics {
+  margin-top: 12px;
+  display: grid;
+  gap: 10px;
 }
 
 .admin-task-center__panel--summary {
@@ -481,48 +534,51 @@ onMounted(loadTaskCenter)
 }
 
 .admin-task-center__summary-card {
-  border-radius: 1rem;
-  background: linear-gradient(135deg, rgba(254, 242, 242, 0.96), rgba(255, 255, 255, 0.96));
+  border-radius: 4px;
+  background: #fef0f0;
   padding: 1rem;
   display: grid;
   gap: 0.35rem;
-  box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.18);
+  box-shadow: none;
+  border: 1px solid #fde2e2;
 }
 
 .admin-task-center__summary-card strong {
-  color: #991b1b;
+  color: #f56c6c;
 }
 
 .admin-task-center__summary-card span {
-  color: #7f1d1d;
+  color: #909399;
 }
 
 .admin-task-center__summary-card--total {
-  background: linear-gradient(135deg, rgba(219, 234, 254, 0.96), rgba(255, 255, 255, 0.96));
-  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.18);
+  background: #ecf5ff;
+  box-shadow: none;
+  border: 1px solid #d9ecff;
 }
 
 .admin-task-center__summary-card--total strong,
 .admin-task-center__summary-card--total span {
-  color: #1d4ed8;
+  color: #409eff;
 }
 
 .admin-task-center__summary-action {
-  border-radius: 1rem;
-  border: none;
-  background: rgba(153, 27, 27, 0.08);
-  color: #991b1b;
-  font-weight: 700;
-  padding: 0.95rem 1rem;
+  border-radius: 4px;
+  border: 1px solid #409eff;
+  background: #409eff;
+  color: #fff;
+  font-weight: 600;
+  padding: 0.85rem 1rem;
 }
 
 .admin-task-center__trend-card {
-  border-radius: 1rem;
-  background: rgba(248, 250, 252, 0.96);
+  border-radius: 4px;
+  background: #fafafa;
   padding: 1rem;
   display: grid;
   gap: 0.35rem;
-  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.18);
+  box-shadow: none;
+  border: 1px solid #ebeef5;
 }
 
 .admin-task-center__trend-card strong {
@@ -534,11 +590,12 @@ onMounted(loadTaskCenter)
 }
 
 .admin-task-center__item {
-  border-radius: 1rem;
-  background: rgba(248, 250, 252, 0.96);
+  border-radius: 4px;
+  background: #fafafa;
   padding: 1rem;
   display: grid;
   gap: 0.35rem;
+  border: 1px solid #ebeef5;
 }
 
 .admin-task-center__tip,
@@ -547,7 +604,7 @@ onMounted(loadTaskCenter)
 .admin-task-center__item span,
 .admin-task-center__panel-header span {
   margin: 0;
-  color: #64748b;
+  color: #909399;
 }
 
 .admin-task-center__error {
@@ -556,10 +613,11 @@ onMounted(loadTaskCenter)
 
 .admin-task-center__success {
   margin: 0;
-  color: #166534;
-  background: rgba(220, 252, 231, 0.9);
-  border-radius: 1rem;
+  color: #67c23a;
+  background: #f0f9eb;
+  border-radius: 4px;
   padding: 0.85rem 1rem;
+  border: 1px solid #e1f3d8;
 }
 
 .admin-task-center__failed-list {
@@ -576,17 +634,18 @@ onMounted(loadTaskCenter)
 .admin-task-center__failed-link {
   display: grid;
   gap: 0.2rem;
-  border-radius: 1rem;
-  background: rgba(254, 242, 242, 0.92);
+  border-radius: 4px;
+  background: #fef0f0;
   padding: 0.9rem 1rem;
+  border: 1px solid #fde2e2;
 }
 
 .admin-task-center__failed-link strong {
-  color: #991b1b;
+  color: #f56c6c;
 }
 
 .admin-task-center__failed-link span {
-  color: #7f1d1d;
+  color: #909399;
 }
 
 @media (max-width: 960px) {

@@ -15,6 +15,7 @@ import com.zhangbo.exam.admin.vo.SessionReceiverImportResultVo;
 import com.zhangbo.exam.admin.vo.SessionSendCardRetryResultVo;
 import com.zhangbo.exam.admin.vo.SessionSendCardResultVo;
 import com.zhangbo.exam.common.api.PageResponse;
+import com.zhangbo.exam.domain.auth.service.AdminPermissionGuard;
 import com.zhangbo.exam.domain.session.service.SessionReceiverService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +30,9 @@ import java.time.LocalDateTime;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -38,6 +41,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(AdminSessionReceiverController.class)
 class AdminSessionReceiverControllerTests {
+
+    private static final String AUTHORIZATION = "Bearer token-001";
 
     @Autowired
     private MockMvc mockMvc;
@@ -48,12 +53,17 @@ class AdminSessionReceiverControllerTests {
     @MockBean
     private SessionReceiverService sessionReceiverService;
 
+    @MockBean
+    private AdminPermissionGuard adminPermissionGuard;
+
     @Test
     void shouldImportSessionReceivers() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "session:import");
         when(sessionReceiverService.importReceivers(any(SessionReceiverImportDto.class)))
                 .thenReturn(new SessionReceiverImportResultVo(2001L, 2, 2, true));
 
         mockMvc.perform(post("/admin/session/receiver/import")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new SessionReceiverImportDto(2001L, List.of(10L, 11L)))))
                 .andExpect(status().isOk())
@@ -61,10 +71,13 @@ class AdminSessionReceiverControllerTests {
                 .andExpect(jsonPath("$.data.sessionId").value(2001))
                 .andExpect(jsonPath("$.data.importedCount").value(2))
                 .andExpect(jsonPath("$.data.success").value(true));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "session:import");
     }
 
     @Test
     void shouldImportSessionReceiversFromExcel() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "session:import");
         MockMultipartFile file = new MockMultipartFile(
                 "file",
                 "receivers.xlsx",
@@ -76,20 +89,25 @@ class AdminSessionReceiverControllerTests {
 
         mockMvc.perform(multipart("/admin/session/receiver/import")
                         .file(file)
+                        .header("Authorization", AUTHORIZATION)
                         .param("sessionId", "2001"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.sessionId").value(2001))
                 .andExpect(jsonPath("$.data.importedCount").value(2))
                 .andExpect(jsonPath("$.data.success").value(true));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "session:import");
     }
 
     @Test
     void shouldSendCardsForSessionReceivers() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "session:send");
         when(sessionReceiverService.sendCards(any(SessionSendCardDto.class)))
                 .thenReturn(new SessionSendCardResultVo(2001L, 2, 2, "SEND-001", true));
 
         mockMvc.perform(post("/admin/session/send-card")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new SessionSendCardDto(2001L, List.of(10L, 11L)))))
                 .andExpect(status().isOk())
@@ -98,14 +116,18 @@ class AdminSessionReceiverControllerTests {
                 .andExpect(jsonPath("$.data.sentCount").value(2))
                 .andExpect(jsonPath("$.data.batchNo").value("SEND-001"))
                 .andExpect(jsonPath("$.data.success").value(true));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "session:send");
     }
 
     @Test
     void shouldRetrySingleFailedCard() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "session:send");
         when(sessionReceiverService.retrySendCard(5001L))
                 .thenReturn(new SessionSendCardRetryResultVo(2001L, 5001L, "sent", "msg_002", 0, "RETRY-001", true));
 
-        mockMvc.perform(post("/admin/session/send-card/retry/5001"))
+        mockMvc.perform(post("/admin/session/send-card/retry/5001")
+                        .header("Authorization", AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.sessionId").value(2001))
@@ -114,10 +136,13 @@ class AdminSessionReceiverControllerTests {
                 .andExpect(jsonPath("$.data.cardMessageId").value("msg_002"))
                 .andExpect(jsonPath("$.data.batchNo").value("RETRY-001"))
                 .andExpect(jsonPath("$.data.success").value(true));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "session:send");
     }
 
     @Test
     void shouldBatchRetryFailedCards() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "session:send");
         when(sessionReceiverService.batchRetrySendCards(any()))
                 .thenReturn(new SessionSendCardBatchRetryResultVo(
                         2,
@@ -132,6 +157,7 @@ class AdminSessionReceiverControllerTests {
                 ));
 
         mockMvc.perform(post("/admin/session/send-card/retry/batch")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(AdminSessionReceiverBatchRetrySupport.requestJson()))
                 .andExpect(status().isOk())
@@ -144,10 +170,13 @@ class AdminSessionReceiverControllerTests {
                 .andExpect(jsonPath("$.data.items[0].receiverId").value(5001))
                 .andExpect(jsonPath("$.data.items[1].errorMessage").value("飞书授权失败"))
                 .andExpect(jsonPath("$.data.items[1].errorCode").value(20002));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "session:send");
     }
 
     @Test
     void shouldReturnSendCardLogsForReceiver() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "sendcard:batch:list");
         when(sessionReceiverService.listSendCardLogs(5001L)).thenReturn(List.of(
                 new SessionSendCardLogItemVo(5001L, "send_card_item", true, "msg_001", null, 0, null, "SEND-001",
                         LocalDateTime.of(2026, 3, 24, 13, 30)),
@@ -155,7 +184,8 @@ class AdminSessionReceiverControllerTests {
                         LocalDateTime.of(2026, 3, 24, 14, 0))
         ));
 
-        mockMvc.perform(get("/admin/session/send-card/logs/5001"))
+        mockMvc.perform(get("/admin/session/send-card/logs/5001")
+                        .header("Authorization", AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data[0].receiverId").value(5001))
@@ -166,10 +196,13 @@ class AdminSessionReceiverControllerTests {
                 .andExpect(jsonPath("$.data[1].errorCode").value(20002))
                 .andExpect(jsonPath("$.data[1].rawErrorCode").value("20002"))
                 .andExpect(jsonPath("$.data[1].errorMessage").value("飞书授权失败"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "sendcard:batch:list");
     }
 
     @Test
     void shouldReturnSendCardLogsForBatch() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "sendcard:batch:list");
         when(sessionReceiverService.listSendCardLogsByBatchNo("SEND-BATCH-001")).thenReturn(List.of(
                 new SessionSendCardLogItemVo(5001L, "send_card_item", true, "msg_001", null, 0, null, "SEND-BATCH-001",
                         LocalDateTime.of(2026, 3, 24, 13, 30)),
@@ -177,7 +210,8 @@ class AdminSessionReceiverControllerTests {
                         LocalDateTime.of(2026, 3, 24, 13, 31))
         ));
 
-        mockMvc.perform(get("/admin/session/send-card/batch-logs/SEND-BATCH-001"))
+        mockMvc.perform(get("/admin/session/send-card/batch-logs/SEND-BATCH-001")
+                        .header("Authorization", AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data[0].receiverId").value(5001))
@@ -185,10 +219,13 @@ class AdminSessionReceiverControllerTests {
                 .andExpect(jsonPath("$.data[1].receiverId").value(5002))
                 .andExpect(jsonPath("$.data[1].errorCode").value(20002))
                 .andExpect(jsonPath("$.data[1].rawErrorCode").value("raw-20002"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "sendcard:batch:list");
     }
 
     @Test
     void shouldReturnSendCardLogPage() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "sendcard:batch:list");
         when(sessionReceiverService.listSendCardLogs(any(SessionSendCardLogQueryDto.class))).thenReturn(
                 new PageResponse<>(1, List.of(
                         new SessionSendCardLogItemVo(5001L, "retry_send_card_item", false, null, "飞书授权失败", 20002, "20002", "RETRY-002",
@@ -197,6 +234,7 @@ class AdminSessionReceiverControllerTests {
         );
 
         mockMvc.perform(post("/admin/session/send-card/log/list")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(AdminSessionSendCardLogListSupport.requestJson()))
                 .andExpect(status().isOk())
@@ -208,10 +246,13 @@ class AdminSessionReceiverControllerTests {
                 .andExpect(jsonPath("$.data.records[0].errorCode").value(20002))
                 .andExpect(jsonPath("$.data.records[0].rawErrorCode").value("20002"))
                 .andExpect(jsonPath("$.data.records[0].batchNo").value("RETRY-002"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "sendcard:batch:list");
     }
 
     @Test
     void shouldReturnSendCardBatchLogPage() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "sendcard:batch:list");
         when(sessionReceiverService.listSendCardLogsByBatch(any(SessionSendCardLogQueryDto.class))).thenReturn(
                 new PageResponse<>(1, List.of(
                         new SessionSendCardLogItemVo(5002L, "send_card_item", false, null, "飞书授权失败", 20002, "raw-20002", "SEND-BATCH-001",
@@ -220,6 +261,7 @@ class AdminSessionReceiverControllerTests {
         );
 
         mockMvc.perform(post("/admin/session/send-card/batch-log/list")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -240,10 +282,13 @@ class AdminSessionReceiverControllerTests {
                 .andExpect(jsonPath("$.data.records[0].batchNo").value("SEND-BATCH-001"))
                 .andExpect(jsonPath("$.data.records[0].errorCode").value(20002))
                 .andExpect(jsonPath("$.data.records[0].rawErrorCode").value("raw-20002"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "sendcard:batch:list");
     }
 
     @Test
     void shouldReturnSendCardBatchSummary() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "sendcard:batch:list");
         when(sessionReceiverService.getSendCardBatchSummary("SEND-BATCH-001"))
                 .thenReturn(new SessionSendCardBatchSummaryVo(
                         "SEND-BATCH-001",
@@ -259,7 +304,8 @@ class AdminSessionReceiverControllerTests {
                         LocalDateTime.of(2026, 3, 24, 13, 5)
                 ));
 
-        mockMvc.perform(get("/admin/session/send-card/batch-summary/SEND-BATCH-001"))
+        mockMvc.perform(get("/admin/session/send-card/batch-summary/SEND-BATCH-001")
+                        .header("Authorization", AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.batchNo").value("SEND-BATCH-001"))
@@ -268,10 +314,13 @@ class AdminSessionReceiverControllerTests {
                 .andExpect(jsonPath("$.data.successCount").value(1))
                 .andExpect(jsonPath("$.data.failedCount").value(1))
                 .andExpect(jsonPath("$.data.batchStatus").value("partial_failed"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "sendcard:batch:list");
     }
 
     @Test
     void shouldReturnSendCardBatchList() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "sendcard:batch:list");
         when(sessionReceiverService.listSendCardBatchSummaries(any(SessionSendCardBatchQueryDto.class)))
                 .thenReturn(new PageResponse<>(1, List.of(
                         new SessionSendCardBatchSummaryVo(
@@ -290,6 +339,7 @@ class AdminSessionReceiverControllerTests {
                 )));
 
         mockMvc.perform(post("/admin/session/send-card/batch/list")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -316,5 +366,7 @@ class AdminSessionReceiverControllerTests {
                 .andExpect(jsonPath("$.data.records[0].latestErrorCode").value(20002))
                 .andExpect(jsonPath("$.data.records[0].latestRawErrorCode").value("raw-20002"))
                 .andExpect(jsonPath("$.data.records[0].latestErrorMessage").value("飞书授权失败"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "sendcard:batch:list");
     }
 }

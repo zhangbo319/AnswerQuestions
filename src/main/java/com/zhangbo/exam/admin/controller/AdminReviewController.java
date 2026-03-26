@@ -25,8 +25,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/admin/review")
 public class AdminReviewController {
@@ -69,8 +67,8 @@ public class AdminReviewController {
     }
 
     @PostMapping("/history")
-    public ApiResponse<List<ReviewHistoryItemVo>> history(@RequestHeader("Authorization") String authorization,
-                                                          @RequestBody ReviewHistoryQueryDto reviewHistoryQueryDto) {
+    public ApiResponse<PageResponse<ReviewHistoryItemVo>> history(@RequestHeader("Authorization") String authorization,
+                                                                  @RequestBody ReviewHistoryQueryDto reviewHistoryQueryDto) {
         adminPermissionGuard.requirePerm(authorization, "review:history");
         return ApiResponse.success(reviewService.history(reviewHistoryQueryDto));
     }

@@ -515,8 +515,8 @@ class PaperServiceImplTests {
         Integer result = paperService.saveQuestions(new PaperQuestionSaveDto(
                 1001L,
                 List.of(
-                        new PaperQuestionSaveDto.QuestionItem("single", "题目一", 5, "安全合规", 1, 1),
-                        new PaperQuestionSaveDto.QuestionItem("judge", "题目二", 5, "安全合规", 1, 2)
+                        new PaperQuestionSaveDto.QuestionItem("single", "题目一", 5, "安全合规", 1, 1, List.of()),
+                        new PaperQuestionSaveDto.QuestionItem("judge", "题目二", 5, "安全合规", 1, 2, List.of())
                 )
         ));
 
@@ -536,7 +536,7 @@ class PaperServiceImplTests {
 
         assertThrows(BizException.class, () -> paperService.saveQuestions(new PaperQuestionSaveDto(
                 1001L,
-                List.of(new PaperQuestionSaveDto.QuestionItem("single", "题目一", 5, "安全合规", 1, 1))
+                List.of(new PaperQuestionSaveDto.QuestionItem("single", "题目一", 5, "安全合规", 1, 1, List.of()))
         )));
     }
 

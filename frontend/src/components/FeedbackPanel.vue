@@ -23,17 +23,17 @@ defineProps<{
 
 <style scoped>
 .feedback-panel {
-  border-radius: 1.4rem;
+  border-radius: 6px;
   padding: 1rem 1.1rem;
-  background: linear-gradient(135deg, rgba(255, 247, 237, 0.96), rgba(255, 255, 255, 0.95));
-  border: 1px solid rgba(251, 146, 60, 0.24);
+  background: #f0f9eb;
+  border: 1px solid #e1f3d8;
 }
 
 .feedback-panel__title {
   font-size: 0.82rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #c2410c;
+  color: #67c23a;
   margin-bottom: 0.8rem;
 }
 
@@ -62,7 +62,7 @@ defineProps<{
 
 .feedback-panel__score {
   font-weight: 700;
-  color: #9a3412;
+  color: #67c23a;
 }
 
 .feedback-panel__tag {

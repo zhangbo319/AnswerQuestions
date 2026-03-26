@@ -32,6 +32,7 @@ describe('AdminQuestionBankListView', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/admin/papers', name: 'admin-paper-list', component: { template: '<div>paper</div>' } },
+        { path: '/admin/categories', name: 'admin-category-list', component: { template: '<div>categories</div>' } },
         { path: '/admin/question-banks', name: 'admin-question-bank-list', component: AdminQuestionBankListView },
         { path: '/admin/question-banks/new', name: 'admin-question-bank-create', component: { template: '<div>create</div>' } },
         { path: '/admin/question-banks/import', name: 'admin-question-bank-import', component: { template: '<div>import</div>' } },
@@ -54,8 +55,8 @@ describe('AdminQuestionBankListView', () => {
       pageSize: 20,
     })
     expect(wrapper.text()).toContain('三月企业竞赛题库')
-    expect(wrapper.text()).toContain('exam')
-    expect(wrapper.text()).toContain('import')
+    expect(wrapper.text()).toContain('考试题库')
+    expect(wrapper.text()).toContain('导入生成')
     expect(wrapper.text()).toContain('新建题库')
     expect(wrapper.text()).toContain('导入题库')
   })

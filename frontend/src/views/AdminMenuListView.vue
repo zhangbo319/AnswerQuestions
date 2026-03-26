@@ -2,6 +2,10 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { getAdminMenuDetail, listAdminMenus, saveAdminMenu } from '../api/adminMenu'
 import type { AdminMenuDetail, AdminMenuListItem, AdminMenuSavePayload } from '../types/adminMenu'
+import AdminDialog from '../components/AdminDialog.vue'
+import AdminMenuTreeNode from '../components/AdminMenuTreeNode.vue'
+import AdminAsideCard from '../components/AdminAsideCard.vue'
+import AdminEmptyState from '../components/AdminEmptyState.vue'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -30,7 +34,19 @@ const form = reactive<AdminMenuSavePayload>({
   sortNo: 1,
 })
 
-const flatMenus = computed(() => flattenMenus(menus.value))
+function countNodes(items: AdminMenuListItem[]): number {
+  return items.reduce((total, item) => total + 1 + countNodes(item.children || []), 0)
+}
+
+function countButtonNodes(items: AdminMenuListItem[]): number {
+  return items.reduce((total, item) => {
+    const current = item.menuType === 'button' ? 1 : 0
+    return total + current + countButtonNodes(item.children || [])
+  }, 0)
+}
+
+const menuNodeCount = computed(() => countNodes(menus.value))
+const buttonNodeCount = computed(() => countButtonNodes(menus.value))
 
 function resetForm() {
   form.id = null
@@ -108,78 +124,92 @@ async function submit() {
   }
 }
 
-function flattenMenus(items: AdminMenuListItem[], depth = 0): Array<AdminMenuListItem & { depth: number }> {
-  return items.flatMap((item) => [
-    { ...item, depth },
-    ...flattenMenus(item.children || [], depth + 1),
-  ])
-}
-
-function menuPadding(depth: number) {
-  return `${depth * 1.25}rem`
-}
-
 onMounted(loadMenus)
 </script>
 
 <template>
-  <main class="admin-menu-list">
-    <section class="admin-menu-list__hero">
+  <main class="admin-menu-list admin-page">
+    <section class="admin-menu-list__hero admin-page__hero">
       <div>
-        <p class="admin-menu-list__eyebrow">Admin Menus</p>
+        <p class="admin-menu-list__eyebrow admin-page__eyebrow">系统菜单管理</p>
         <h1>菜单管理</h1>
-        <p class="admin-menu-list__intro">维护后台目录、页面菜单与按钮权限标识。</p>
+        <p class="admin-menu-list__intro admin-page__intro">维护后台目录、页面菜单与按钮权限标识。</p>
       </div>
-      <button data-testid="create-menu" type="button" class="admin-menu-list__button" @click="openCreate">新建菜单</button>
+      <div class="admin-page__hero-actions">
+        <button data-testid="create-menu" type="button" class="admin-menu-list__button" @click="openCreate">新建菜单</button>
+      </div>
     </section>
 
     <section class="admin-menu-list__filters">
-      <label><span>关键字</span><input v-model="query.keyword" placeholder="菜单名/路由/权限" /></label>
-      <label>
-        <span>状态</span>
-        <select v-model="query.status">
-          <option value="">全部</option>
-          <option value="1">启用</option>
-          <option value="0">停用</option>
-        </select>
-      </label>
-      <label>
-        <span>类型</span>
-        <select v-model="query.menuType">
-          <option value="">全部</option>
-          <option value="directory">directory</option>
-          <option value="menu">menu</option>
-          <option value="button">button</option>
-        </select>
-      </label>
-      <button type="button" class="admin-menu-list__button" @click="loadMenus">刷新</button>
-    </section>
-
-    <section class="admin-menu-list__panel">
-      <header class="admin-menu-list__panel-header"><h2>菜单树</h2><span>{{ menus.length }} 个根节点</span></header>
-      <p v-if="loading" class="admin-menu-list__tip">正在加载菜单树...</p>
-      <p v-if="errorMessage" class="admin-menu-list__error">{{ errorMessage }}</p>
-      <div v-if="menus.length" class="admin-menu-list__tree">
-        <article
-          v-for="item in flatMenus"
-          :key="item.id"
-          class="admin-menu-list__tree-line"
-          :style="{ paddingLeft: menuPadding(item.depth) }"
-        >
-          <strong>{{ item.menuName }}</strong>
-          <span>{{ item.menuType }} / {{ item.permKey || '-' }}</span>
-          <button type="button" @click="openEdit(item.id)">编辑</button>
-        </article>
+      <div class="admin-page__filters-grid">
+        <label><span>关键字</span><input v-model="query.keyword" placeholder="菜单名/路由/权限" /></label>
+        <label>
+          <span>状态</span>
+          <select v-model="query.status">
+            <option value="">全部</option>
+            <option value="1">启用</option>
+            <option value="0">停用</option>
+          </select>
+        </label>
+        <label>
+          <span>类型</span>
+          <select v-model="query.menuType">
+            <option value="">全部</option>
+            <option value="directory">目录</option>
+            <option value="menu">菜单</option>
+            <option value="button">按钮</option>
+          </select>
+        </label>
+        <button type="button" class="admin-menu-list__button" @click="loadMenus">查询</button>
       </div>
-      <p v-else-if="!loading" class="admin-menu-list__tip">当前没有匹配的菜单记录。</p>
     </section>
 
-    <section v-if="drawerVisible" class="admin-menu-list__editor">
-      <header class="admin-menu-list__panel-header">
-        <h2>{{ form.id ? `编辑菜单 #${form.id}` : '新建菜单' }}</h2>
-        <button type="button" @click="drawerVisible = false">关闭</button>
-      </header>
-      <div class="admin-menu-list__form">
+    <section class="admin-page__metrics">
+      <div class="admin-page__metric"><span>根菜单数</span><strong>{{ menus.length }}</strong></div>
+      <div class="admin-page__metric"><span>当前筛选节点数</span><strong>{{ menuNodeCount }}</strong></div>
+      <div class="admin-page__metric"><span>按钮权限节点</span><strong>{{ buttonNodeCount }}</strong></div>
+    </section>
+
+    <section class="admin-page__split">
+      <section class="admin-menu-list__panel">
+        <header class="admin-menu-list__panel-header">
+          <h2>菜单树</h2>
+          <span class="admin-page__panel-note">{{ menus.length }} 个根节点</span>
+        </header>
+        <p v-if="loading" class="admin-menu-list__tip">正在加载菜单树...</p>
+        <p v-if="errorMessage" class="admin-menu-list__error">{{ errorMessage }}</p>
+        <div v-if="menus.length" class="admin-menu-list__tree">
+          <div class="admin-page__table-head">
+            <span>菜单名称 / 类型 / 权限标识</span>
+            <span>右侧直接编辑当前菜单</span>
+          </div>
+          <div class="admin-menu-list__tree-body">
+            <AdminMenuTreeNode
+              v-for="item in menus"
+              :key="item.id"
+              :node="item"
+              :depth="0"
+              @edit="openEdit"
+            />
+          </div>
+        </div>
+        <AdminEmptyState v-else-if="!loading" text="当前没有匹配的菜单记录。" />
+      </section>
+
+      <aside class="admin-page__side-stack">
+        <AdminAsideCard
+          title="菜单规则"
+          :items="[
+            '目录负责分组展示，通常只填写名称、图标与排序。',
+            '菜单需要补齐路由地址和组件路径，才会在后台导航中正常打开。',
+            '按钮只用于权限控制，建议统一填写 模块:动作 的权限标识。',
+          ]"
+        />
+      </aside>
+    </section>
+
+    <AdminDialog v-if="drawerVisible" :title="form.id ? `编辑菜单 #${form.id}` : '新建菜单'" width="760px" @close="drawerVisible = false">
+      <div class="admin-page__editor-form">
         <label>
           <span>父菜单</span>
           <select v-model="form.parentId">
@@ -189,11 +219,11 @@ onMounted(loadMenus)
         </label>
         <label><span>菜单名称</span><input data-testid="menu-name" v-model="form.menuName" /></label>
         <label>
-          <span>菜单类型</span>
-          <select data-testid="menu-type" v-model="form.menuType">
-            <option value="directory">directory</option>
-            <option value="menu">menu</option>
-            <option value="button">button</option>
+            <span>菜单类型</span>
+            <select data-testid="menu-type" v-model="form.menuType">
+            <option value="directory">目录</option>
+            <option value="menu">菜单</option>
+            <option value="button">按钮</option>
           </select>
         </label>
         <label><span>路由地址</span><input data-testid="menu-route-path" v-model="form.routePath" /></label>
@@ -216,29 +246,40 @@ onMounted(loadMenus)
         </label>
         <label><span>排序</span><input v-model="form.sortNo" type="number" /></label>
       </div>
-      <footer class="admin-menu-list__editor-actions">
+      <footer class="admin-page__editor-actions">
         <button data-testid="save-menu" type="button" class="admin-menu-list__button" :disabled="saving" @click="submit">
           {{ saving ? '保存中...' : '保存菜单' }}
         </button>
       </footer>
-    </section>
+    </AdminDialog>
   </main>
 </template>
 
 <style scoped>
-.admin-menu-list { max-width: 72rem; margin: 0 auto; padding: 1.25rem 1rem 2rem; display: grid; gap: 1rem; }
-.admin-menu-list__hero,.admin-menu-list__filters,.admin-menu-list__panel,.admin-menu-list__editor { background: rgba(255,255,255,.92); border-radius: 1.5rem; padding: 1.25rem; box-shadow: 0 20px 50px rgba(15,23,42,.08); }
-.admin-menu-list__hero,.admin-menu-list__panel-header { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
-.admin-menu-list__filters,.admin-menu-list__form { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .8rem; }
+.admin-menu-list { max-width: 1280px; }
+.admin-menu-list__hero,
+.admin-menu-list__filters,
+.admin-menu-list__panel,
+.admin-menu-list__editor {
+  background: #fff;
+  border-radius: 4px;
+  padding: 16px 20px;
+  box-shadow: none;
+  border: 1px solid #ebeef5;
+}
+.admin-menu-list__hero { min-height: 96px; }
 .admin-menu-list__eyebrow { margin: 0; letter-spacing: .16em; text-transform: uppercase; color: #2563eb; font-size: .82rem; }
-.admin-menu-list__intro,.admin-menu-list__error,.admin-menu-list__tip { margin: .35rem 0 0; color: #64748b; }
+.admin-menu-list__button,.admin-menu-list__panel button { border-radius: 4px; padding: 8px 14px; font-weight: 600; background: #fff; }
+.admin-menu-list__panel-header { display: flex; justify-content: space-between; align-items: center; }
+.admin-menu-list__tip,.admin-menu-list__error { margin: 0; }
 .admin-menu-list__error { color: #dc2626; }
-.admin-menu-list__button,.admin-menu-list__panel-header button,.admin-menu-list__tree-line button { border: 0; border-radius: 999px; padding: .85rem 1rem; font-weight: 700; background: rgba(241,245,249,.96); }
-.admin-menu-list__form label,.admin-menu-list__filters label { display: grid; gap: .45rem; }
-.admin-menu-list__form input,.admin-menu-list__form select,.admin-menu-list__filters input,.admin-menu-list__filters select { border: 1px solid rgba(148,163,184,.28); border-radius: 1rem; padding: .85rem .95rem; }
-.admin-menu-list__tree { display: grid; gap: .75rem; }
-.admin-menu-list__tree-line { display: flex; gap: .75rem; align-items: center; justify-content: space-between; padding: .9rem 1rem; border-radius: 1rem; background: rgba(248,250,252,.96); }
-.admin-menu-list__tree-line span { color: #64748b; flex: 1; }
-.admin-menu-list__editor-actions { margin-top: 1rem; display: flex; justify-content: flex-end; }
-@media (max-width: 768px) { .admin-menu-list__hero,.admin-menu-list__panel-header,.admin-menu-list__filters,.admin-menu-list__form,.admin-menu-list__tree-line { grid-template-columns: 1fr; display: grid; } }
+.admin-menu-list__tree-body { display: grid; gap: 10px; }
+.admin-menu-list__tree-body { display: grid; gap: 8px; }
+@media (max-width: 960px) {
+  .admin-menu-list__hero,
+  .admin-menu-list__panel-header {
+    grid-template-columns: 1fr;
+    display: grid;
+  }
+}
 </style>

@@ -35,6 +35,12 @@ export interface PaperQuestionOption {
   sortNo: number
 }
 
+export interface PaperQuestionOptionSavePayload {
+  paperId: number
+  paperQuestionId: number
+  options: PaperQuestionOption[]
+}
+
 export interface PaperQuestionItem {
   id: number
   questionType: string
@@ -46,6 +52,21 @@ export interface PaperQuestionItem {
   options: PaperQuestionOption[]
 }
 
+export interface PaperQuestionSaveItem {
+  questionType: string
+  stem: string
+  score: number
+  categoryName: string
+  requiredFlag: number
+  sortNo: number
+  options: PaperQuestionOption[]
+}
+
+export interface PaperQuestionSavePayload {
+  paperId: number
+  questions: PaperQuestionSaveItem[]
+}
+
 export interface PaperRandomRuleItem {
   id: number
   sourceBankId: number
@@ -53,6 +74,19 @@ export interface PaperRandomRuleItem {
   questionCount: number
   expectedScore: number
   sortNo: number
+}
+
+export interface PaperRandomRuleSaveItem {
+  sourceBankId: number
+  questionType: string
+  questionCount: number
+  expectedScore: number
+  sortNo: number
+}
+
+export interface PaperRandomRuleSavePayload {
+  paperId: number
+  rules: PaperRandomRuleSaveItem[]
 }
 
 export interface PaperDetail {
@@ -67,6 +101,24 @@ export interface PaperDetail {
   randomSeed: string | null
   rules: PaperRandomRuleItem[]
   questions: PaperQuestionItem[]
+}
+
+export interface PaperQuestionQueryPayload {
+  paperId: number
+  pageNo?: number
+  pageSize?: number
+}
+
+export interface PaperRuleQueryPayload {
+  paperId: number
+  pageNo?: number
+  pageSize?: number
+}
+
+export interface PaperPublishHistoryQueryPayload {
+  paperId: number
+  pageNo?: number
+  pageSize?: number
 }
 
 export interface PaperPublishHistoryListItem {

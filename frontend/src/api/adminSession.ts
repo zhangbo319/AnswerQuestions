@@ -1,3 +1,4 @@
+import { requestAdminForm, requestAdminJson } from './adminRequest'
 import type {
   AdminSessionActionResult,
   AdminSessionDetail,
@@ -6,25 +7,8 @@ import type {
   AdminSessionReceiverImportResult,
   AdminSessionReceiverListItem,
   AdminSessionSavePayload,
-  ApiResponse,
   PageResponse,
 } from '../types/adminSession'
-
-async function requestJson<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init.headers ?? {}),
-    },
-  })
-
-  const payload = (await response.json()) as ApiResponse<T>
-  if (!response.ok || payload.code !== 0) {
-    throw new Error(payload.msg || '请求失败')
-  }
-  return payload.data
-}
 
 export function listAdminSessions(payload: {
   keyword?: string
@@ -32,41 +16,41 @@ export function listAdminSessions(payload: {
   pageNo?: number
   pageSize?: number
 }) {
-  return requestJson<PageResponse<AdminSessionListItem>>('/admin/session/list', {
+  return requestAdminJson<PageResponse<AdminSessionListItem>>('/admin/session/list', {
     method: 'POST',
     body: JSON.stringify(payload),
   })
 }
 
 export function getAdminSessionDetail(sessionId: number) {
-  return requestJson<AdminSessionDetail>(`/admin/session/${sessionId}`, {
+  return requestAdminJson<AdminSessionDetail>(`/admin/session/${sessionId}`, {
     method: 'GET',
   })
 }
 
 export function saveAdminSession(payload: AdminSessionSavePayload) {
-  return requestJson<number>('/admin/session/save', {
+  return requestAdminJson<number>('/admin/session/save', {
     method: 'POST',
     body: JSON.stringify(payload),
   })
 }
 
 export function closeAdminSession(sessionId: number, reason: string) {
-  return requestJson<AdminSessionActionResult>('/admin/session/close', {
+  return requestAdminJson<AdminSessionActionResult>('/admin/session/close', {
     method: 'POST',
     body: JSON.stringify({ sessionId, reason }),
   })
 }
 
 export function publishCheckAdminSession(sessionId: number) {
-  return requestJson<AdminSessionPublishCheckResult>('/admin/session/publish-check', {
+  return requestAdminJson<AdminSessionPublishCheckResult>('/admin/session/publish-check', {
     method: 'POST',
     body: JSON.stringify({ sessionId }),
   })
 }
 
 export function publishAdminSession(sessionId: number) {
-  return requestJson<AdminSessionActionResult>('/admin/session/publish', {
+  return requestAdminJson<AdminSessionActionResult>('/admin/session/publish', {
     method: 'POST',
     body: JSON.stringify({ sessionId }),
   })
@@ -79,7 +63,7 @@ export function listAdminSessionReceivers(payload: {
   pageNo?: number
   pageSize?: number
 }) {
-  return requestJson<PageResponse<AdminSessionReceiverListItem>>('/admin/session/receiver/list', {
+  return requestAdminJson<PageResponse<AdminSessionReceiverListItem>>('/admin/session/receiver/list', {
     method: 'POST',
     body: JSON.stringify(payload),
   })
@@ -89,8 +73,18 @@ export function importAdminSessionReceivers(payload: {
   sessionId: number
   userIds: number[]
 }) {
-  return requestJson<AdminSessionReceiverImportResult>('/admin/session/receiver/import', {
+  return requestAdminJson<AdminSessionReceiverImportResult>('/admin/session/receiver/import', {
     method: 'POST',
     body: JSON.stringify(payload),
   })
+}
+
+export function importAdminSessionReceiversByFile(payload: {
+  sessionId: number
+  file: File
+}) {
+  const formData = new FormData()
+  formData.append('sessionId', String(payload.sessionId))
+  formData.append('file', payload.file)
+  return requestAdminForm<AdminSessionReceiverImportResult>('/admin/session/receiver/import', formData)
 }

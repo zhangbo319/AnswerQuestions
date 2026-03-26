@@ -47,6 +47,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.HashSet;
@@ -74,6 +75,8 @@ public class ReportServiceImpl implements ReportService {
     private final Executor reportExportExecutor;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private static final DateTimeFormatter REPORT_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter REPORT_TIME_FORMATTER_MINUTE = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+    private static final DateTimeFormatter REPORT_TIME_FORMATTER_SECOND = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     public ReportServiceImpl(ExamSessionMapper examSessionMapper,
                              ExamSessionReceiverMapper examSessionReceiverMapper,
@@ -146,7 +149,7 @@ public class ReportServiceImpl implements ReportService {
     }
 
     @Override
-    public List<ReportQuestionStatVo> questionStats(Long sessionId, ReportQueryDto queryDto) {
+    public PageResponse<ReportQuestionStatVo> questionStats(Long sessionId, ReportQueryDto queryDto) {
         ExamSessionEntity session = requireSession(sessionId);
         List<ExamPaperQuestionEntity> questions = examPaperQuestionMapper.selectList(
                 new LambdaQueryWrapper<ExamPaperQuestionEntity>()
@@ -164,7 +167,7 @@ public class ReportServiceImpl implements ReportService {
                 .toList(), queryDto);
         List<AnswerSheetEntity> sheets = filterSheets(sessionSheets, queryDto, departmentUserIds);
         if (questions.isEmpty() || sheets.isEmpty()) {
-            return List.of();
+            return new PageResponse<>(0, List.of());
         }
         List<Long> sheetIds = sheets.stream().map(AnswerSheetEntity::getId).toList();
         List<AnswerItemEntity> answerItems = answerItemMapper.selectList(
@@ -176,14 +179,15 @@ public class ReportServiceImpl implements ReportService {
         Map<Long, List<AnswerItemEntity>> itemsByQuestionId = answerItems.stream()
                 .collect(Collectors.groupingBy(AnswerItemEntity::getPaperQuestionId));
 
-        return questions.stream()
+        List<ReportQuestionStatVo> stats = questions.stream()
                 .filter(question -> isObjectiveQuestion(question.getQuestionType()))
                 .map(question -> buildQuestionStat(question, itemsByQuestionId.getOrDefault(question.getId(), List.of())))
                 .toList();
+        return paginate(actualPageNo(queryDto), actualPageSize(queryDto), stats);
     }
 
     @Override
-    public List<ReportSubjectiveStatVo> subjectiveQuestionStats(Long sessionId, ReportQueryDto queryDto) {
+    public PageResponse<ReportSubjectiveStatVo> subjectiveQuestionStats(Long sessionId, ReportQueryDto queryDto) {
         ExamSessionEntity session = requireSession(sessionId);
         List<ExamPaperQuestionEntity> questions = examPaperQuestionMapper.selectList(
                 new LambdaQueryWrapper<ExamPaperQuestionEntity>()
@@ -201,7 +205,7 @@ public class ReportServiceImpl implements ReportService {
                 .toList(), queryDto);
         List<AnswerSheetEntity> sheets = filterSheets(sessionSheets, queryDto, departmentUserIds);
         if (questions.isEmpty() || sheets.isEmpty()) {
-            return List.of();
+            return new PageResponse<>(0, List.of());
         }
         List<Long> sheetIds = sheets.stream().map(AnswerSheetEntity::getId).toList();
         List<AnswerItemEntity> answerItems = answerItemMapper.selectList(
@@ -213,20 +217,21 @@ public class ReportServiceImpl implements ReportService {
         Map<Long, List<AnswerItemEntity>> itemsByQuestionId = answerItems.stream()
                 .collect(Collectors.groupingBy(AnswerItemEntity::getPaperQuestionId));
 
-        return questions.stream()
+        List<ReportSubjectiveStatVo> stats = questions.stream()
                 .filter(question -> isSubjectiveQuestion(question.getQuestionType()))
                 .map(question -> buildSubjectiveQuestionStat(question, itemsByQuestionId.getOrDefault(question.getId(), List.of())))
                 .toList();
+        return paginate(actualPageNo(queryDto), actualPageSize(queryDto), stats);
     }
 
     @Override
     public ReportExportResultVo export(Long sessionId, ReportQueryDto queryDto) {
         ReportSummaryVo summary = summary(sessionId, queryDto);
-        List<ReportQuestionStatVo> questionStats = questionStats(sessionId, queryDto);
-        List<ReportSubjectiveStatVo> subjectiveQuestionStats = subjectiveQuestionStats(sessionId, queryDto);
-        String fileName = "report-" + sessionId + ".xlsx";
+        List<ReportQuestionStatVo> questionStats = questionStats(sessionId, withoutPagination(queryDto)).getRecords();
+        List<ReportSubjectiveStatVo> subjectiveQuestionStats = subjectiveQuestionStats(sessionId, withoutPagination(queryDto)).getRecords();
+        String fileName = "报表导出-" + sessionId + ".xlsx";
         try {
-            Path filePath = Files.createTempFile("report-" + sessionId + "-", ".xlsx");
+            Path filePath = Files.createTempFile("report-export-" + sessionId + "-", ".xlsx");
             try (XSSFWorkbook workbook = new XSSFWorkbook(); OutputStream outputStream = Files.newOutputStream(filePath)) {
                 writeSummarySheet(workbook, summary);
                 writeQuestionStatSheet(workbook, questionStats);
@@ -247,7 +252,7 @@ public class ReportServiceImpl implements ReportService {
         job.setExportType("report");
         job.setFilterJson(writeFilterJson(queryDto));
         job.setJobStatus("processing");
-        job.setCreatedBy(0L);
+        job.setCreatedBy(null);
         reportExportJobMapper.insert(job);
         insertExportJobLog(job, "submit", "{\"jobStatus\":\"processing\"}");
         reportExportExecutor.execute(() -> executeExportJob(job.getId(), sessionId, queryDto));
@@ -507,7 +512,9 @@ public class ReportServiceImpl implements ReportService {
         if (userIds == null || userIds.isEmpty()) {
             return Set.of();
         }
-        List<FeishuUserEntity> users = feishuUserMapper.selectBatchIds(new HashSet<>(userIds));
+        List<FeishuUserEntity> users = userIds.isEmpty()
+                ? List.of()
+                : feishuUserMapper.selectBatchIds(new HashSet<>(userIds));
         return users.stream()
                 .filter(user -> departmentId.equals(user.getPrimaryDepartmentId()))
                 .map(FeishuUserEntity::getId)
@@ -558,7 +565,19 @@ public class ReportServiceImpl implements ReportService {
         if (value == null || value.isBlank()) {
             return null;
         }
-        return LocalDateTime.parse(value, REPORT_TIME_FORMATTER);
+        try {
+            return LocalDateTime.parse(value, REPORT_TIME_FORMATTER);
+        } catch (DateTimeParseException ignored) {
+        }
+        try {
+            return LocalDateTime.parse(value, REPORT_TIME_FORMATTER_SECOND);
+        } catch (DateTimeParseException ignored) {
+        }
+        try {
+            return LocalDateTime.parse(value, REPORT_TIME_FORMATTER_MINUTE);
+        } catch (DateTimeParseException ignored) {
+        }
+        throw new BizException(ErrorCodeEnum.PARAM_INVALID);
     }
 
     private String writeFilterJson(ReportQueryDto queryDto) {
@@ -578,6 +597,32 @@ public class ReportServiceImpl implements ReportService {
         } catch (Exception exception) {
             return new ReportQueryDto();
         }
+    }
+
+    private int actualPageNo(ReportQueryDto queryDto) {
+        return queryDto == null || queryDto.getPageNo() == null || queryDto.getPageNo() < 1 ? 1 : queryDto.getPageNo();
+    }
+
+    private int actualPageSize(ReportQueryDto queryDto) {
+        return queryDto == null || queryDto.getPageSize() == null || queryDto.getPageSize() < 1 ? 10 : queryDto.getPageSize();
+    }
+
+    private ReportQueryDto withoutPagination(ReportQueryDto queryDto) {
+        ReportQueryDto actual = queryDto == null ? new ReportQueryDto() : queryDto;
+        ReportQueryDto copy = new ReportQueryDto();
+        copy.setDepartmentId(actual.getDepartmentId());
+        copy.setEntryType(actual.getEntryType());
+        copy.setStartTime(actual.getStartTime());
+        copy.setEndTime(actual.getEndTime());
+        return copy;
+    }
+
+    private <T> PageResponse<T> paginate(int pageNo, int pageSize, List<T> records) {
+        int safePageNo = pageNo < 1 ? 1 : pageNo;
+        int safePageSize = pageSize < 1 ? 10 : pageSize;
+        int fromIndex = Math.min((safePageNo - 1) * safePageSize, records.size());
+        int toIndex = Math.min(fromIndex + safePageSize, records.size());
+        return new PageResponse<>(records.size(), records.subList(fromIndex, toIndex));
     }
 
     private void executeExportJob(Long jobId, Long sessionId, ReportQueryDto queryDto) {
@@ -618,7 +663,7 @@ public class ReportServiceImpl implements ReportService {
         ReportExportJobLogEntity log = new ReportExportJobLogEntity();
         log.setSessionId(job.getSessionId());
         log.setPaperId(null);
-        log.setOperatorId(job.getCreatedBy() == null ? 0L : job.getCreatedBy());
+        log.setOperatorId(job.getCreatedBy());
         log.setOperationType(operationType);
         log.setTargetType("report_export_job");
         log.setTargetId(job.getId());
@@ -627,7 +672,7 @@ public class ReportServiceImpl implements ReportService {
     }
 
     private void writeSummarySheet(XSSFWorkbook workbook, ReportSummaryVo summary) {
-        var sheet = workbook.createSheet("summary");
+        var sheet = workbook.createSheet("汇总报表");
         var header = sheet.createRow(0);
         header.createCell(0).setCellValue("场次ID");
         header.createCell(1).setCellValue("试卷名称");
@@ -652,7 +697,7 @@ public class ReportServiceImpl implements ReportService {
     }
 
     private void writeQuestionStatSheet(XSSFWorkbook workbook, List<ReportQuestionStatVo> questionStats) {
-        var sheet = workbook.createSheet("question-stat");
+        var sheet = workbook.createSheet("客观题统计");
         var header = sheet.createRow(0);
         header.createCell(0).setCellValue("题目ID");
         header.createCell(1).setCellValue("题型");
@@ -672,7 +717,7 @@ public class ReportServiceImpl implements ReportService {
     }
 
     private void writeSubjectiveQuestionStatSheet(XSSFWorkbook workbook, List<ReportSubjectiveStatVo> questionStats) {
-        var sheet = workbook.createSheet("question-subjective-stat");
+        var sheet = workbook.createSheet("主观题统计");
         var header = sheet.createRow(0);
         header.createCell(0).setCellValue("题目ID");
         header.createCell(1).setCellValue("题型");

@@ -91,7 +91,7 @@ describe('AdminExportJobListView', () => {
       pageSize: 20,
     })
     expect(wrapper.text()).toContain('7001')
-    expect(wrapper.text()).toContain('processing')
+    expect(wrapper.text()).toContain('处理中')
     expect(wrapper.text()).toContain('7002')
 
     await wrapper.get('[data-testid="cancel-job-7001"]').trigger('click')
@@ -159,7 +159,7 @@ describe('AdminExportJobListView', () => {
     })
     await flushPromises()
 
-    await wrapper.find('input[placeholder="createdBy"]').setValue('9')
+    await wrapper.find('input[placeholder="请输入创建人ID"]').setValue('9')
     const dateInputs = wrapper.findAll('input[type="datetime-local"]')
     await dateInputs[0].setValue('2026-03-25T08:00')
     await dateInputs[1].setValue('2026-03-25T12:00')

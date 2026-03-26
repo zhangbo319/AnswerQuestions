@@ -13,6 +13,14 @@ public record PaperQuestionSaveDto(
             Integer score,
             String categoryName,
             Integer requiredFlag,
+            Integer sortNo,
+            List<OptionItem> options
+    ) {
+    }
+
+    public record OptionItem(
+            String optionKey,
+            String optionText,
             Integer sortNo
     ) {
     }

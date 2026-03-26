@@ -40,6 +40,15 @@ export interface ReportExportJobLogItem {
   createdAt: string
 }
 
+export interface ReportExportJobLogQuery {
+  jobId: number
+  operationType?: string
+  createdAtFrom?: string
+  createdAtTo?: string
+  pageNo?: number
+  pageSize?: number
+}
+
 export interface ReportExportJobSubmitResult {
   jobId: number
   jobStatus: string

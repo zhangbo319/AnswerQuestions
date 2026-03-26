@@ -57,7 +57,7 @@ describe('AdminPaperListView', () => {
       pageSize: 20,
     })
     expect(wrapper.text()).toContain('企业竞赛试卷A')
-    expect(wrapper.text()).toContain('published')
+    expect(wrapper.text()).toContain('已发布')
     expect(wrapper.text()).toContain('2')
     expect(wrapper.text()).toContain('新建试卷')
   })

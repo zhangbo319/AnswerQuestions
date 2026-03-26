@@ -6,6 +6,8 @@ public record SessionListItemVo(
         String sessionCode,
         String status,
         String paperName,
-        Integer manualClosedFlag
+        Integer manualClosedFlag,
+        Integer enableH5Entry,
+        Integer enableSseTrialMode
 ) {
 }

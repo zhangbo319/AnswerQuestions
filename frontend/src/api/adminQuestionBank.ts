@@ -1,28 +1,15 @@
+import { requestAdminJson } from './adminRequest'
 import type {
   ApiResponse,
   PageResponse,
   QuestionBankDetail,
   QuestionBankImportTaskSubmitResult,
   QuestionBankListItem,
+  QuestionBankQuestionItem,
+  QuestionBankQuestionQueryPayload,
   QuestionBankQuestionSavePayload,
   QuestionBankSavePayload,
 } from '../types/adminQuestionBank'
-
-async function requestJson<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init.headers ?? {}),
-    },
-  })
-
-  const payload = (await response.json()) as ApiResponse<T>
-  if (!response.ok || payload.code !== 0) {
-    throw new Error(payload.msg || '请求失败')
-  }
-  return payload.data
-}
 
 export function listAdminQuestionBanks(payload: {
   keyword?: string
@@ -30,27 +17,34 @@ export function listAdminQuestionBanks(payload: {
   pageNo?: number
   pageSize?: number
 }) {
-  return requestJson<PageResponse<QuestionBankListItem>>('/admin/question-bank/list', {
+  return requestAdminJson<PageResponse<QuestionBankListItem>>('/admin/question-bank/list', {
     method: 'POST',
     body: JSON.stringify(payload),
   })
 }
 
 export function getAdminQuestionBankDetail(bankId: number) {
-  return requestJson<QuestionBankDetail>(`/admin/question-bank/${bankId}`, {
+  return requestAdminJson<QuestionBankDetail>(`/admin/question-bank/${bankId}`, {
     method: 'GET',
   })
 }
 
+export function listAdminQuestionBankQuestions(payload: QuestionBankQuestionQueryPayload) {
+  return requestAdminJson<PageResponse<QuestionBankQuestionItem>>('/admin/question-bank/question/list', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function saveAdminQuestionBank(payload: QuestionBankSavePayload) {
-  return requestJson<number>('/admin/question-bank/save', {
+  return requestAdminJson<number>('/admin/question-bank/save', {
     method: 'POST',
     body: JSON.stringify(payload),
   })
 }
 
 export function saveAdminQuestionBankQuestions(payload: QuestionBankQuestionSavePayload) {
-  return requestJson<number>('/admin/question-bank/question/save', {
+  return requestAdminJson<number>('/admin/question-bank/question/save', {
     method: 'POST',
     body: JSON.stringify(payload),
   })
@@ -69,6 +63,9 @@ export async function submitAdminQuestionBankImportTask(payload: {
   const response = await fetch('/admin/question-bank/import-async', {
     method: 'POST',
     body: formData,
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem('admin_access_token') ?? ''}`,
+    },
   })
   const result = (await response.json()) as ApiResponse<QuestionBankImportTaskSubmitResult>
   if (!response.ok || result.code !== 0) {

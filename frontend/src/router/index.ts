@@ -1,4 +1,4 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 import H5EntryView from '../views/H5EntryView.vue'
 import H5TrialView from '../views/H5TrialView.vue'
 import H5ResultView from '../views/H5ResultView.vue'
@@ -23,6 +23,7 @@ import AdminQuestionBankListView from '../views/AdminQuestionBankListView.vue'
 import AdminQuestionBankDetailView from '../views/AdminQuestionBankDetailView.vue'
 import AdminQuestionBankEditorView from '../views/AdminQuestionBankEditorView.vue'
 import AdminQuestionBankImportView from '../views/AdminQuestionBankImportView.vue'
+import AdminCategoryListView from '../views/AdminCategoryListView.vue'
 import AdminImportJobListView from '../views/AdminImportJobListView.vue'
 import AdminImportJobDetailView from '../views/AdminImportJobDetailView.vue'
 import AdminExportJobListView from '../views/AdminExportJobListView.vue'
@@ -58,6 +59,7 @@ const hiddenAdminRoutes = [
   { path: '/admin/papers/:paperId/edit', name: 'admin-paper-edit', component: AdminPaperEditorView },
   { path: '/admin/papers/:paperId', name: 'admin-paper-detail', component: AdminPaperDetailView },
   { path: '/admin/question-banks', name: 'admin-question-bank-list', component: AdminQuestionBankListView },
+  { path: '/admin/categories', name: 'admin-category-list', component: AdminCategoryListView },
   { path: '/admin/question-banks/new', name: 'admin-question-bank-create', component: AdminQuestionBankEditorView },
   { path: '/admin/question-banks/import', name: 'admin-question-bank-import', component: AdminQuestionBankImportView },
   { path: '/admin/question-banks/:bankId/edit', name: 'admin-question-bank-edit', component: AdminQuestionBankEditorView },
@@ -81,7 +83,7 @@ const hiddenAdminRoutes = [
 
 export function createAppRouter() {
   const router = createRouter({
-    history: createWebHashHistory(),
+    history: createWebHistory(),
     routes: [...publicRoutes, ...hiddenAdminRoutes],
   })
 

@@ -6,12 +6,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.zhangbo.exam.admin.dto.PaperCopyVersionDto;
+import com.zhangbo.exam.admin.dto.PaperPublishHistoryQueryDto;
 import com.zhangbo.exam.admin.dto.PaperQueryDto;
 import com.zhangbo.exam.admin.dto.PaperPublishCheckDto;
 import com.zhangbo.exam.admin.dto.PaperPublishDto;
 import com.zhangbo.exam.admin.dto.PaperRandomRuleSaveDto;
 import com.zhangbo.exam.admin.dto.PaperQuestionOptionSaveDto;
+import com.zhangbo.exam.admin.dto.PaperQuestionQueryDto;
 import com.zhangbo.exam.admin.dto.PaperQuestionSaveDto;
+import com.zhangbo.exam.admin.dto.PaperRuleQueryDto;
 import com.zhangbo.exam.admin.dto.PaperSaveDto;
 import com.zhangbo.exam.admin.vo.PaperCopyVersionResultVo;
 import com.zhangbo.exam.admin.vo.PaperDetailVo;
@@ -117,7 +120,7 @@ public class PaperServiceImpl implements PaperService {
                         entity.getRandomSeed()
                 ))
                 .toList();
-        return new PageResponse<>(resultPage.getTotal(), records);
+        return new PageResponse<>(resolvePaperPageTotal(resultPage.getTotal(), wrapper, records.size()), records);
     }
 
     @Override
@@ -172,6 +175,61 @@ public class PaperServiceImpl implements PaperService {
                         .toList(),
                 questionItems
         );
+    }
+
+    @Override
+    public PageResponse<PaperQuestionItemVo> listQuestions(PaperQuestionQueryDto queryDto) {
+        requirePaper(queryDto.paperId());
+        Page<ExamPaperQuestionEntity> page = new Page<>(
+                queryDto.pageNo() == null ? 1 : queryDto.pageNo(),
+                queryDto.pageSize() == null ? 10 : queryDto.pageSize()
+        );
+        LambdaQueryWrapper<ExamPaperQuestionEntity> wrapper = new LambdaQueryWrapper<ExamPaperQuestionEntity>()
+                .eq(ExamPaperQuestionEntity::getPaperId, queryDto.paperId())
+                .orderByAsc(ExamPaperQuestionEntity::getDefaultSortNo)
+                .orderByAsc(ExamPaperQuestionEntity::getId);
+        Page<ExamPaperQuestionEntity> resultPage = examPaperQuestionMapper.selectPage(page, wrapper);
+        java.util.Map<Long, List<PaperQuestionOptionVo>> optionMap = loadQuestionOptionMap(
+                resultPage.getRecords().stream().map(ExamPaperQuestionEntity::getId).toList()
+        );
+        List<PaperQuestionItemVo> records = resultPage.getRecords().stream()
+                .map(question -> new PaperQuestionItemVo(
+                        question.getId(),
+                        question.getQuestionType(),
+                        question.getStemSnapshot(),
+                        question.getScoreSnapshot(),
+                        question.getCategoryNameSnapshot(),
+                        question.getRequiredFlag(),
+                        question.getDefaultSortNo(),
+                        optionMap.getOrDefault(question.getId(), List.of())
+                ))
+                .toList();
+        return new PageResponse<>(resolvePaperQuestionPageTotal(resultPage.getTotal(), wrapper, records.size()), records);
+    }
+
+    @Override
+    public PageResponse<PaperRandomRuleItemVo> listRules(PaperRuleQueryDto queryDto) {
+        requirePaper(queryDto.paperId());
+        Page<ExamPaperRuleEntity> page = new Page<>(
+                queryDto.pageNo() == null ? 1 : queryDto.pageNo(),
+                queryDto.pageSize() == null ? 10 : queryDto.pageSize()
+        );
+        LambdaQueryWrapper<ExamPaperRuleEntity> wrapper = new LambdaQueryWrapper<ExamPaperRuleEntity>()
+                .eq(ExamPaperRuleEntity::getPaperId, queryDto.paperId())
+                .orderByAsc(ExamPaperRuleEntity::getSortNo)
+                .orderByAsc(ExamPaperRuleEntity::getId);
+        Page<ExamPaperRuleEntity> resultPage = examPaperRuleMapper.selectPage(page, wrapper);
+        List<PaperRandomRuleItemVo> records = resultPage.getRecords().stream()
+                .map(rule -> new PaperRandomRuleItemVo(
+                        rule.getId(),
+                        rule.getSourceBankId(),
+                        rule.getQuestionType(),
+                        rule.getQuestionCount(),
+                        rule.getExpectedScore(),
+                        rule.getSortNo()
+                ))
+                .toList();
+        return new PageResponse<>(resolvePaperRulePageTotal(resultPage.getTotal(), wrapper, records.size()), records);
     }
 
     @Override
@@ -278,6 +336,14 @@ public class PaperServiceImpl implements PaperService {
         if ("published".equalsIgnoreCase(paper.getPublishStatus())) {
             throw new BizException(ErrorCodeEnum.EXAM_PAPER_STATUS_INVALID);
         }
+        List<Long> oldQuestionIds = examPaperQuestionMapper.selectList(
+                new LambdaQueryWrapper<ExamPaperQuestionEntity>()
+                        .eq(ExamPaperQuestionEntity::getPaperId, paper.getId())
+        ).stream().map(ExamPaperQuestionEntity::getId).toList();
+        if (!oldQuestionIds.isEmpty()) {
+            examPaperQuestionOptionMapper.delete(new LambdaQueryWrapper<ExamPaperQuestionOptionEntity>()
+                    .in(ExamPaperQuestionOptionEntity::getPaperQuestionId, oldQuestionIds));
+        }
         examPaperQuestionMapper.delete(new LambdaQueryWrapper<ExamPaperQuestionEntity>()
                 .eq(ExamPaperQuestionEntity::getPaperId, paper.getId()));
         if (saveDto.questions() == null || saveDto.questions().isEmpty()) {
@@ -293,6 +359,16 @@ public class PaperServiceImpl implements PaperService {
             entity.setRequiredFlag(question.requiredFlag());
             entity.setDefaultSortNo(question.sortNo());
             examPaperQuestionMapper.insert(entity);
+            if (question.options() != null) {
+                for (PaperQuestionSaveDto.OptionItem option : question.options()) {
+                    ExamPaperQuestionOptionEntity optionEntity = new ExamPaperQuestionOptionEntity();
+                    optionEntity.setPaperQuestionId(entity.getId());
+                    optionEntity.setOptionKey(option.optionKey());
+                    optionEntity.setOptionText(option.optionText());
+                    optionEntity.setSortNo(option.sortNo());
+                    examPaperQuestionOptionMapper.insert(optionEntity);
+                }
+            }
         }
         insertPaperOperationLog(paper.getId(), "save_questions",
                 "{\"questionCount\":" + saveDto.questions().size() + "}");
@@ -507,6 +583,30 @@ public class PaperServiceImpl implements PaperService {
     }
 
     @Override
+    public PageResponse<PaperPublishHistoryListItemVo> listPublishHistories(PaperPublishHistoryQueryDto queryDto) {
+        requirePaper(queryDto.paperId());
+        Page<ExamPaperPublishHistoryEntity> page = new Page<>(
+                queryDto.pageNo() == null ? 1 : queryDto.pageNo(),
+                queryDto.pageSize() == null ? 10 : queryDto.pageSize()
+        );
+        LambdaQueryWrapper<ExamPaperPublishHistoryEntity> wrapper = new LambdaQueryWrapper<ExamPaperPublishHistoryEntity>()
+                .eq(ExamPaperPublishHistoryEntity::getPaperId, queryDto.paperId())
+                .orderByDesc(ExamPaperPublishHistoryEntity::getId);
+        Page<ExamPaperPublishHistoryEntity> resultPage = examPaperPublishHistoryMapper.selectPage(page, wrapper);
+        List<PaperPublishHistoryListItemVo> records = resultPage.getRecords().stream()
+                .map(history -> new PaperPublishHistoryListItemVo(
+                        history.getId(),
+                        history.getPaperId(),
+                        history.getVersionNo(),
+                        history.getPublishStatus(),
+                        history.getRandomSeed(),
+                        history.getPublishTime()
+                ))
+                .toList();
+        return new PageResponse<>(resolvePaperHistoryPageTotal(resultPage.getTotal(), wrapper, records.size()), records);
+    }
+
+    @Override
     public PaperPublishHistoryDetailVo publishHistoryDetail(Long historyId) {
         ExamPaperPublishHistoryEntity history = examPaperPublishHistoryMapper.selectById(historyId);
         if (history == null) {
@@ -602,11 +702,63 @@ public class PaperServiceImpl implements PaperService {
         return paper;
     }
 
+    private long resolvePaperPageTotal(Long pageTotal,
+                                       LambdaQueryWrapper<ExamPaperEntity> wrapper,
+                                       int recordSize) {
+        if (pageTotal != null && pageTotal > 0) {
+            return pageTotal;
+        }
+        Long counted = examPaperMapper.selectCount(wrapper);
+        if (counted != null && counted > 0) {
+            return counted;
+        }
+        return recordSize;
+    }
+
+    private long resolvePaperQuestionPageTotal(Long pageTotal,
+                                               LambdaQueryWrapper<ExamPaperQuestionEntity> wrapper,
+                                               int recordSize) {
+        if (pageTotal != null && pageTotal > 0) {
+            return pageTotal;
+        }
+        Long counted = examPaperQuestionMapper.selectCount(wrapper);
+        if (counted != null && counted > 0) {
+            return counted;
+        }
+        return recordSize;
+    }
+
+    private long resolvePaperRulePageTotal(Long pageTotal,
+                                           LambdaQueryWrapper<ExamPaperRuleEntity> wrapper,
+                                           int recordSize) {
+        if (pageTotal != null && pageTotal > 0) {
+            return pageTotal;
+        }
+        Long counted = examPaperRuleMapper.selectCount(wrapper);
+        if (counted != null && counted > 0) {
+            return counted;
+        }
+        return recordSize;
+    }
+
+    private long resolvePaperHistoryPageTotal(Long pageTotal,
+                                              LambdaQueryWrapper<ExamPaperPublishHistoryEntity> wrapper,
+                                              int recordSize) {
+        if (pageTotal != null && pageTotal > 0) {
+            return pageTotal;
+        }
+        Long counted = examPaperPublishHistoryMapper.selectCount(wrapper);
+        if (counted != null && counted > 0) {
+            return counted;
+        }
+        return recordSize;
+    }
+
     private void insertPaperOperationLog(Long paperId, String operationType, String contentJson) {
         ReportExportJobLogEntity log = new ReportExportJobLogEntity();
         log.setSessionId(null);
         log.setPaperId(paperId);
-        log.setOperatorId(0L);
+        log.setOperatorId(null);
         log.setOperationType(operationType);
         log.setTargetType("paper");
         log.setTargetId(paperId);

@@ -26,6 +26,7 @@ import com.zhangbo.exam.admin.vo.PaperRandomRuleResultVo;
 import com.zhangbo.exam.admin.vo.PaperRandomRuleQuestionHitVo;
 import com.zhangbo.exam.admin.vo.PaperRandomRuleSummaryVo;
 import com.zhangbo.exam.common.api.PageResponse;
+import com.zhangbo.exam.domain.auth.service.AdminPermissionGuard;
 import com.zhangbo.exam.domain.paper.service.PaperService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,7 +39,9 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -46,6 +49,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(AdminPaperController.class)
 class AdminPaperControllerTests {
+
+    private static final String AUTHORIZATION = "Bearer token-001";
 
     @Autowired
     private MockMvc mockMvc;
@@ -56,8 +61,12 @@ class AdminPaperControllerTests {
     @MockBean
     private PaperService paperService;
 
+    @MockBean
+    private AdminPermissionGuard adminPermissionGuard;
+
     @Test
     void shouldReturnPaperList() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
         when(paperService.list(any(PaperQueryDto.class))).thenReturn(
                 new PageResponse<>(1, List.of(
                         new PaperListItemVo(1001L, "企业竞赛试卷A", "exam", 100, 60, "draft", 1, null)
@@ -65,16 +74,20 @@ class AdminPaperControllerTests {
         );
 
         mockMvc.perform(post("/admin/paper/list")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new PaperQueryDto("竞赛", "exam", "draft", 1, 20))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.records[0].paperName").value("企业竞赛试卷A"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
     }
 
     @Test
     void shouldReturnPaperDetail() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
         when(paperService.detail(eq(1001L))).thenReturn(
                 new PaperDetailVo(
                         1001L, "企业竞赛试卷A", "exam", 30, 100, 60, 1, "draft",
@@ -87,20 +100,25 @@ class AdminPaperControllerTests {
                 )
         );
 
-        mockMvc.perform(get("/admin/paper/1001"))
+        mockMvc.perform(get("/admin/paper/1001")
+                        .header("Authorization", AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.id").value(1001))
                 .andExpect(jsonPath("$.data.rules[0].sourceBankId").value(11))
                 .andExpect(jsonPath("$.data.questions[0].stem").value("题目一"))
                 .andExpect(jsonPath("$.data.questions[0].options[0].optionKey").value("A"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
     }
 
     @Test
     void shouldSavePaper() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:edit");
         when(paperService.save(any(PaperSaveDto.class))).thenReturn(1001L);
 
         mockMvc.perform(post("/admin/paper/save")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new PaperSaveDto(null, "企业竞赛试卷A", "exam", 30, 100, 60)
@@ -108,30 +126,38 @@ class AdminPaperControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data").value(1001));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:edit");
     }
 
     @Test
     void shouldReturnPaperPublishCheckResult() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:publish");
         when(paperService.publishCheck(any(PaperPublishCheckDto.class))).thenReturn(
                 new PaperPublishCheckVo(false, List.of("试卷题目不能为空"))
         );
 
         mockMvc.perform(post("/admin/paper/publish-check")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new PaperPublishCheckDto(1001L))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.pass").value(false))
                 .andExpect(jsonPath("$.data.errors[0]").value("试卷题目不能为空"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:publish");
     }
 
     @Test
     void shouldPublishPaper() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:publish");
         when(paperService.publish(any(PaperPublishDto.class))).thenReturn(
                 new PaperPublishResultVo(1001L, "published", 1, "seed-1001", true)
         );
 
         mockMvc.perform(post("/admin/paper/publish")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new PaperPublishDto(1001L))))
                 .andExpect(status().isOk())
@@ -139,33 +165,41 @@ class AdminPaperControllerTests {
                 .andExpect(jsonPath("$.data.paperId").value(1001))
                 .andExpect(jsonPath("$.data.publishStatus").value("published"))
                 .andExpect(jsonPath("$.data.randomSeed").value("seed-1001"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:publish");
     }
 
     @Test
     void shouldSavePaperQuestions() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:edit");
         when(paperService.saveQuestions(any(PaperQuestionSaveDto.class))).thenReturn(2);
 
         mockMvc.perform(post("/admin/paper/question/save")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new PaperQuestionSaveDto(
                                         1001L,
                                         List.of(
-                                                new PaperQuestionSaveDto.QuestionItem("single", "题目一", 5, "安全合规", 1, 1),
-                                                new PaperQuestionSaveDto.QuestionItem("judge", "题目二", 5, "安全合规", 1, 2)
+                                                new PaperQuestionSaveDto.QuestionItem("single", "题目一", 5, "安全合规", 1, 1, List.of()),
+                                                new PaperQuestionSaveDto.QuestionItem("judge", "题目二", 5, "安全合规", 1, 2, List.of())
                                         )
                                 )
                         )))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data").value(2));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:edit");
     }
 
     @Test
     void shouldSavePaperQuestionOptions() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:edit");
         when(paperService.saveQuestionOptions(any(PaperQuestionOptionSaveDto.class))).thenReturn(2);
 
         mockMvc.perform(post("/admin/paper/question-option/save")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new PaperQuestionOptionSaveDto(
@@ -180,13 +214,17 @@ class AdminPaperControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data").value(2));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:edit");
     }
 
     @Test
     void shouldSavePaperRandomRules() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:edit");
         when(paperService.saveRandomRules(any(PaperRandomRuleSaveDto.class))).thenReturn(2);
 
         mockMvc.perform(post("/admin/paper/random-rule/save")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new PaperRandomRuleSaveDto(
@@ -200,10 +238,13 @@ class AdminPaperControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data").value(2));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:edit");
     }
 
     @Test
     void shouldReturnPaperRandomRuleResults() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
         when(paperService.randomRuleResults(eq(1001L))).thenReturn(List.of(
                 new PaperRandomRuleResultVo(
                         1L,
@@ -219,16 +260,20 @@ class AdminPaperControllerTests {
                 )
         ));
 
-        mockMvc.perform(get("/admin/paper/random-rule-result/1001"))
+        mockMvc.perform(get("/admin/paper/random-rule-result/1001")
+                        .header("Authorization", AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data[0].sourceBankId").value(11))
                 .andExpect(jsonPath("$.data[0].questions[0].sourceQuestionId").value(501))
                 .andExpect(jsonPath("$.data[0].questions[0].stem").value("题目一"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
     }
 
     @Test
     void shouldReturnPaperRandomRuleReplayResults() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
         when(paperService.replayRandomRuleResults(eq(1001L))).thenReturn(List.of(
                 new PaperRandomRuleResultVo(
                         1L,
@@ -244,44 +289,56 @@ class AdminPaperControllerTests {
                 )
         ));
 
-        mockMvc.perform(get("/admin/paper/random-rule-replay/1001"))
+        mockMvc.perform(get("/admin/paper/random-rule-replay/1001")
+                        .header("Authorization", AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data[0].sourceBankId").value(11))
                 .andExpect(jsonPath("$.data[0].questions[0].sourceQuestionId").value(501))
                 .andExpect(jsonPath("$.data[0].questions[0].sortNo").value(1));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
     }
 
     @Test
     void shouldReturnPaperRandomRuleSummaries() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
         when(paperService.randomRuleSummaries(eq(1001L))).thenReturn(List.of(
                 new PaperRandomRuleSummaryVo(1L, 11L, "single", 2, 10, 2, 10, 1, "seed-1001")
         ));
 
-        mockMvc.perform(get("/admin/paper/random-rule-summary/1001"))
+        mockMvc.perform(get("/admin/paper/random-rule-summary/1001")
+                        .header("Authorization", AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data[0].ruleId").value(1))
                 .andExpect(jsonPath("$.data[0].actualQuestionCount").value(2))
                 .andExpect(jsonPath("$.data[0].actualScore").value(10))
                 .andExpect(jsonPath("$.data[0].randomSeed").value("seed-1001"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
     }
 
     @Test
     void shouldReturnPaperPublishHistories() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
         when(paperService.publishHistories(eq(1001L))).thenReturn(List.of(
                 new PaperPublishHistoryListItemVo(9001L, 1001L, 1, "published", "seed-1001", java.time.LocalDateTime.of(2026, 3, 24, 10, 0))
         ));
 
-        mockMvc.perform(get("/admin/paper/publish-history/1001"))
+        mockMvc.perform(get("/admin/paper/publish-history/1001")
+                        .header("Authorization", AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data[0].historyId").value(9001))
                 .andExpect(jsonPath("$.data[0].randomSeed").value("seed-1001"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
     }
 
     @Test
     void shouldReturnPaperPublishHistoryDetail() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
         when(paperService.publishHistoryDetail(eq(9001L))).thenReturn(
                 new PaperPublishHistoryDetailVo(
                         9001L,
@@ -309,16 +366,20 @@ class AdminPaperControllerTests {
                 )
         );
 
-        mockMvc.perform(get("/admin/paper/publish-history/detail/9001"))
+        mockMvc.perform(get("/admin/paper/publish-history/detail/9001")
+                        .header("Authorization", AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.historyId").value(9001))
                 .andExpect(jsonPath("$.data.summaries[0].actualQuestionCount").value(2))
                 .andExpect(jsonPath("$.data.results[0].questions[0].sourceQuestionId").value(501));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
     }
 
     @Test
     void shouldReturnPaperPublishHistoryCompare() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
         when(paperService.publishHistoryCompare(eq(9001L), eq(9002L))).thenReturn(
                 new PaperPublishHistoryCompareVo(
                         new PaperPublishHistoryListItemVo(9001L, 1001L, 1, "published", "seed-1001", java.time.LocalDateTime.of(2026, 3, 24, 10, 0)),
@@ -366,7 +427,8 @@ class AdminPaperControllerTests {
                 )
         );
 
-        mockMvc.perform(get("/admin/paper/publish-history/compare/9001/9002"))
+        mockMvc.perform(get("/admin/paper/publish-history/compare/9001/9002")
+                        .header("Authorization", AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.left.historyId").value(9001))
@@ -389,15 +451,19 @@ class AdminPaperControllerTests {
                 .andExpect(jsonPath("$.data.ruleComparisons[0].questionDiffs[0].optionDiffs[0].optionChanged").value(true))
                 .andExpect(jsonPath("$.data.ruleComparisons[0].questionDiffs[0].contentChanged").value(true))
                 .andExpect(jsonPath("$.data.ruleComparisons[0].changed").value(true));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:list");
     }
 
     @Test
     void shouldCopyPaperVersion() throws Exception {
+        doNothing().when(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:copy");
         when(paperService.copyVersion(any(PaperCopyVersionDto.class))).thenReturn(
                 new PaperCopyVersionResultVo(1001L, 2001L, 2, "draft", true)
         );
 
         mockMvc.perform(post("/admin/paper/copy-version")
+                        .header("Authorization", AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new PaperCopyVersionDto(1001L))))
                 .andExpect(status().isOk())
@@ -406,5 +472,7 @@ class AdminPaperControllerTests {
                 .andExpect(jsonPath("$.data.newPaperId").value(2001))
                 .andExpect(jsonPath("$.data.versionNo").value(2))
                 .andExpect(jsonPath("$.data.publishStatus").value("draft"));
+
+        verify(adminPermissionGuard).requirePerm(AUTHORIZATION, "paper:copy");
     }
 }

@@ -25,6 +25,8 @@ describe('AdminSessionListView', () => {
           status: 'published',
           paperName: '企业竞赛试卷A',
           manualClosedFlag: 0,
+          enableH5Entry: 1,
+          enableSseTrialMode: 1,
         },
       ],
     })
@@ -35,6 +37,7 @@ describe('AdminSessionListView', () => {
       routes: [
         { path: '/feishu', name: 'feishu-entry', component: defineComponent({ template: '<div>entry</div>' }) },
         { path: '/admin/sessions', name: 'admin-session-list', component: AdminSessionListView },
+        { path: '/admin/sessions/new', name: 'admin-session-create', component: defineComponent({ template: '<div>create</div>' }) },
         { path: '/admin/sessions/:sessionId', name: 'admin-session-detail', component: defineComponent({ template: '<div>detail</div>' }) },
         { path: '/admin/papers', name: 'admin-paper-list', component: defineComponent({ template: '<div>paper</div>' }) },
       ],
@@ -50,5 +53,6 @@ describe('AdminSessionListView', () => {
     expect(listAdminSessions).toHaveBeenCalled()
     expect(wrapper.text()).toContain('三月竞赛')
     expect(wrapper.text()).toContain('企业竞赛试卷A')
+    expect(wrapper.text()).toContain('新建场次')
   })
 })

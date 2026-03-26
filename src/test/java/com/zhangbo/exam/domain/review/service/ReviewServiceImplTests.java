@@ -12,6 +12,7 @@ import com.zhangbo.exam.admin.vo.ReviewHistoryItemVo;
 import com.zhangbo.exam.admin.vo.ReviewQuestionDetailVo;
 import com.zhangbo.exam.admin.vo.ReviewReopenResultVo;
 import com.zhangbo.exam.admin.vo.ReviewScoreResultVo;
+import com.zhangbo.exam.common.api.PageResponse;
 import com.zhangbo.exam.domain.answer.entity.AnswerItemEntity;
 import com.zhangbo.exam.domain.answer.entity.AnswerSheetEntity;
 import com.zhangbo.exam.domain.answer.mapper.AnswerItemMapper;
@@ -143,12 +144,13 @@ class ReviewServiceImplTests {
                 buildReviewer(11L, "评委B")
         ));
 
-        List<ReviewHistoryItemVo> result = reviewService.history(new ReviewHistoryQueryDto(3001L));
+        PageResponse<ReviewHistoryItemVo> result = reviewService.history(new ReviewHistoryQueryDto(3001L, 1, 10));
 
-        assertEquals(2, result.size());
-        assertEquals(7002L, result.get(0).scoreRecordId());
-        assertEquals("评委B", result.get(0).reviewerName());
-        assertTrue(result.get(0).effective());
+        assertEquals(2, result.getTotal());
+        assertEquals(2, result.getRecords().size());
+        assertEquals(7002L, result.getRecords().get(0).scoreRecordId());
+        assertEquals("评委B", result.getRecords().get(0).reviewerName());
+        assertTrue(result.getRecords().get(0).effective());
     }
 
     @Test

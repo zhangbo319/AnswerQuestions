@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   closeAdminSession,
   getAdminSessionDetail,
   importAdminSessionReceivers,
+  importAdminSessionReceiversByFile,
   listAdminSessionReceivers,
   publishAdminSession,
   publishCheckAdminSession,
@@ -12,6 +13,7 @@ import {
 import { sendAdminSessionCards } from '../api/adminSessionSendCard'
 import type { AdminSessionDetail, AdminSessionReceiverListItem } from '../types/adminSession'
 import { hasAdminPerm } from '../utils/adminAuth'
+import AdminPagination from '../components/AdminPagination.vue'
 
 const route = useRoute()
 
@@ -22,12 +24,23 @@ const actionMessage = ref('')
 const detail = ref<AdminSessionDetail | null>(null)
 const receivers = ref<AdminSessionReceiverListItem[]>([])
 const total = ref(0)
+const receiverQuery = reactive({
+  pageNo: 1,
+  pageSize: 20,
+})
 const receiverUserIdsInput = ref('')
+const receiverExcelFile = ref<File | null>(null)
 const canEditSession = computed(() => hasAdminPerm('session:edit'))
 const canPublishSession = computed(() => hasAdminPerm('session:publish'))
 const canCloseSession = computed(() => hasAdminPerm('session:close'))
 const canImportReceivers = computed(() => hasAdminPerm('session:import'))
 const canSendCards = computed(() => hasAdminPerm('session:send'))
+const formatBgType = (bgType?: string | null) => {
+  if (bgType === 'color') return '颜色'
+  if (bgType === 'image') return '图片'
+  return bgType || '-'
+}
+const formatYesNo = (value?: number | string | null) => Number(value) === 1 ? '是' : '否'
 
 async function loadDetail() {
   if (!sessionId.value) {
@@ -41,8 +54,8 @@ async function loadDetail() {
       getAdminSessionDetail(sessionId.value),
       listAdminSessionReceivers({
         sessionId: sessionId.value,
-        pageNo: 1,
-        pageSize: 20,
+        pageNo: receiverQuery.pageNo,
+        pageSize: receiverQuery.pageSize,
       }),
     ])
     detail.value = detailData
@@ -53,6 +66,17 @@ async function loadDetail() {
   } finally {
     loading.value = false
   }
+}
+
+function updateReceiverPageNo(pageNo: number) {
+  receiverQuery.pageNo = pageNo
+  loadDetail()
+}
+
+function updateReceiverPageSize(pageSize: number) {
+  receiverQuery.pageSize = pageSize
+  receiverQuery.pageNo = 1
+  loadDetail()
 }
 
 async function runPublishCheck() {
@@ -117,6 +141,35 @@ async function importReceivers() {
   }
 }
 
+function onReceiverExcelChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  receiverExcelFile.value = input.files?.[0] ?? null
+}
+
+async function importReceiversByExcel() {
+  if (!sessionId.value) return
+  if (!receiverExcelFile.value) {
+    errorMessage.value = '请先选择 Excel 文件'
+    actionMessage.value = ''
+    return
+  }
+  actionMessage.value = ''
+  errorMessage.value = ''
+  try {
+    const result = await importAdminSessionReceiversByFile({
+      sessionId: sessionId.value,
+      file: receiverExcelFile.value,
+    })
+    actionMessage.value = result.success
+      ? `已通过 Excel 导入 ${result.importedCount} / ${result.totalCount} 个接收人`
+      : 'Excel 导入接收人失败'
+    receiverExcelFile.value = null
+    await loadDetail()
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : 'Excel 导入接收人失败'
+  }
+}
+
 async function sendCards() {
   if (!sessionId.value) return
   actionMessage.value = ''
@@ -137,28 +190,28 @@ onMounted(loadDetail)
 </script>
 
 <template>
-  <main class="admin-session-detail">
-    <section class="admin-session-detail__hero">
+  <main class="admin-session-detail admin-page">
+    <section class="admin-session-detail__hero admin-page__hero">
       <div>
-        <p class="admin-session-detail__eyebrow">Admin Session Detail</p>
+        <p class="admin-session-detail__eyebrow admin-page__eyebrow">场次详情总览</p>
         <h1>{{ detail?.sessionName || '场次详情' }}</h1>
-        <p class="admin-session-detail__sub">场次编码：{{ detail?.sessionCode || '-' }}</p>
+        <p class="admin-session-detail__sub admin-page__sub">场次编码：{{ detail?.sessionCode || '-' }}</p>
       </div>
       <router-link class="admin-session-detail__link" :to="{ name: 'admin-session-list' }">
         返回场次列表
       </router-link>
     </section>
 
-    <section v-if="detail" class="admin-session-detail__meta">
-      <div><span>状态</span><strong>{{ detail.status }}</strong></div>
-      <div><span>paperId</span><strong>{{ detail.paperId }}</strong></div>
-      <div><span>背景类型</span><strong>{{ detail.bgType || '-' }}</strong></div>
-      <div><span>手动关闭</span><strong>{{ detail.manualClosedFlag }}</strong></div>
-      <div><span>H5 入口</span><strong>{{ detail.enableH5Entry ? '开启' : '关闭' }}</strong></div>
-      <div><span>SSE 试答</span><strong>{{ detail.enableSseTrialMode ? '开启' : '关闭' }}</strong></div>
+    <section v-if="detail" class="admin-session-detail__meta admin-page__summary">
+      <div class="admin-page__summary-item"><span>状态</span><strong>{{ detail.status }}</strong></div>
+      <div class="admin-page__summary-item"><span>paperId</span><strong>{{ detail.paperId }}</strong></div>
+      <div class="admin-page__summary-item"><span>背景类型</span><strong>{{ formatBgType(detail.bgType) }}</strong></div>
+      <div class="admin-page__summary-item"><span>手动关闭</span><strong>{{ formatYesNo(detail.manualClosedFlag) }}</strong></div>
+      <div class="admin-page__summary-item"><span>H5 入口</span><strong>{{ detail.enableH5Entry ? '开启' : '关闭' }}</strong></div>
+      <div class="admin-page__summary-item"><span>SSE 试答</span><strong>{{ detail.enableSseTrialMode ? '开启' : '关闭' }}</strong></div>
     </section>
 
-    <section class="admin-session-detail__actions">
+    <section class="admin-session-detail__actions admin-page__toolbar">
       <router-link
         v-if="canEditSession"
         class="admin-session-detail__edit-link"
@@ -207,7 +260,7 @@ onMounted(loadDetail)
     <section class="admin-session-detail__panel">
       <header class="admin-session-detail__panel-header">
         <h2>接收人列表</h2>
-        <span>共 {{ total }} 条</span>
+        <span class="admin-page__panel-note">共 {{ total }} 条</span>
       </header>
 
       <p v-if="loading" class="admin-session-detail__tip">正在加载场次详情...</p>
@@ -224,6 +277,15 @@ onMounted(loadDetail)
             placeholder="输入 userId，支持逗号、空格或换行分隔"
           />
         </label>
+        <label class="admin-session-detail__receiver-input">
+          <span>上传 Excel</span>
+          <input
+            data-testid="receiver-excel-file"
+            type="file"
+            accept=".xls,.xlsx"
+            @change="onReceiverExcelChange"
+          />
+        </label>
         <div class="admin-session-detail__receiver-buttons">
           <button
             v-if="canImportReceivers"
@@ -233,6 +295,15 @@ onMounted(loadDetail)
             @click="importReceivers"
           >
             导入接收人
+          </button>
+          <button
+            v-if="canImportReceivers"
+            data-testid="import-receivers-file"
+            type="button"
+            class="admin-session-detail__action-button"
+            @click="importReceiversByExcel"
+          >
+            上传 Excel 导入
           </button>
           <button
             v-if="canSendCards"
@@ -247,8 +318,8 @@ onMounted(loadDetail)
       </div>
 
       <div v-if="receivers.length" class="admin-session-detail__table">
-        <article v-for="item in receivers" :key="item.receiverId" class="admin-session-detail__row">
-          <div>
+        <article v-for="item in receivers" :key="item.receiverId" class="admin-session-detail__row admin-page__list-row">
+          <div class="admin-page__list-main">
             <strong>{{ item.userName }}</strong>
             <p>{{ item.departmentName || '未分配部门' }}</p>
           </div>
@@ -265,6 +336,14 @@ onMounted(loadDetail)
             <strong>{{ item.answerStatus }}</strong>
           </div>
         </article>
+        <AdminPagination
+          :total="total"
+          :page-no="receiverQuery.pageNo"
+          :page-size="receiverQuery.pageSize"
+          :current-size="receivers.length"
+          @update:page-no="updateReceiverPageNo"
+          @update:page-size="updateReceiverPageSize"
+        />
       </div>
 
       <p v-else-if="!loading" class="admin-session-detail__tip">当前没有接收人记录。</p>
@@ -274,27 +353,22 @@ onMounted(loadDetail)
 
 <style scoped>
 .admin-session-detail {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 1.25rem 1rem 2rem;
-  display: grid;
-  gap: 1rem;
+  max-width: 1360px;
 }
 
 .admin-session-detail__hero,
 .admin-session-detail__meta,
 .admin-session-detail__actions,
 .admin-session-detail__panel {
-  background: rgba(255, 255, 255, 0.9);
-  border-radius: 1.5rem;
-  padding: 1.25rem;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+  background: #fff;
+  border-radius: 4px;
+  padding: 16px 20px;
+  box-shadow: none;
+  border: 1px solid #ebeef5;
 }
 
 .admin-session-detail__hero {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
+  min-height: 96px;
 }
 
 .admin-session-detail__eyebrow {
@@ -310,48 +384,51 @@ onMounted(loadDetail)
 }
 
 .admin-session-detail__link {
-  border-radius: 999px;
-  padding: 0.85rem 1rem;
-  font-weight: 700;
-  background: rgba(241, 245, 249, 0.96);
+  border-radius: 4px;
+  padding: 8px 14px;
+  font-weight: 600;
+  background: #fff;
 }
 
 .admin-session-detail__report-link {
   display: inline-block;
-  border-radius: 999px;
-  padding: 0.85rem 1rem;
-  font-weight: 700;
-  color: #eff6ff;
-  background: linear-gradient(135deg, #2563eb, #38bdf8);
+  border-radius: 4px;
+  padding: 8px 14px;
+  font-weight: 600;
+  color: #fff;
+  background: #409eff;
 }
 
 .admin-session-detail__edit-link {
   display: inline-block;
-  border-radius: 999px;
-  padding: 0.85rem 1rem;
-  font-weight: 700;
-  color: #172554;
-  background: linear-gradient(135deg, #e0e7ff, #c7d2fe);
+  border-radius: 4px;
+  padding: 8px 14px;
+  font-weight: 600;
+  color: #606266;
+  background: #fff;
+  border: 1px solid #dcdfe6;
 }
 
 .admin-session-detail__review-link {
   display: inline-block;
   margin-left: 0.75rem;
-  border-radius: 999px;
-  padding: 0.85rem 1rem;
-  font-weight: 700;
-  color: #052e16;
-  background: linear-gradient(135deg, #86efac, #4ade80);
+  border-radius: 4px;
+  padding: 8px 14px;
+  font-weight: 600;
+  color: #409eff;
+  background: #ecf5ff;
+  border: 1px solid #c6e2ff;
 }
 
 .admin-session-detail__send-card-link {
   display: inline-block;
   margin-left: 0.75rem;
-  border-radius: 999px;
-  padding: 0.85rem 1rem;
-  font-weight: 700;
-  color: #172554;
-  background: linear-gradient(135deg, #bfdbfe, #93c5fd);
+  border-radius: 4px;
+  padding: 8px 14px;
+  font-weight: 600;
+  color: #409eff;
+  background: #ecf5ff;
+  border: 1px solid #c6e2ff;
 }
 
 .admin-session-detail__meta {
@@ -361,27 +438,15 @@ onMounted(loadDetail)
 }
 
 .admin-session-detail__action-button {
-  border-radius: 999px;
-  padding: 0.85rem 1rem;
-  font-weight: 700;
-  background: rgba(241, 245, 249, 0.96);
+  border-radius: 4px;
+  padding: 8px 14px;
+  font-weight: 600;
+  background: #fff;
 }
 
 .admin-session-detail__action-button--primary {
-  color: #eff6ff;
-  background: linear-gradient(135deg, #2563eb, #38bdf8);
-}
-
-.admin-session-detail__meta div,
-.admin-session-detail__row {
-  border-radius: 1rem;
-  background: rgba(248, 250, 252, 0.96);
-}
-
-.admin-session-detail__meta div {
-  padding: 0.95rem;
-  display: grid;
-  gap: 0.35rem;
+  color: #fff;
+  background: #409eff;
 }
 
 .admin-session-detail__meta span,
@@ -390,6 +455,13 @@ onMounted(loadDetail)
 .admin-session-detail__tip {
   color: #64748b;
   margin: 0;
+}
+
+.admin-session-detail__actions {
+  padding: 16px 20px;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
 }
 
 .admin-session-detail__panel-header {
@@ -407,6 +479,10 @@ onMounted(loadDetail)
   display: grid;
   gap: 0.75rem;
   margin-bottom: 1rem;
+  padding: 14px 16px;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  background: #fafafa;
 }
 
 .admin-session-detail__receiver-input {
@@ -416,8 +492,8 @@ onMounted(loadDetail)
 
 .admin-session-detail__receiver-input textarea {
   border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 1rem;
-  padding: 0.85rem 0.95rem;
+  border-radius: 4px;
+  padding: 8px 12px;
   resize: vertical;
 }
 
@@ -431,7 +507,6 @@ onMounted(loadDetail)
   display: grid;
   grid-template-columns: 2fr repeat(3, 1fr);
   gap: 0.75rem;
-  padding: 1rem;
 }
 
 .admin-session-detail__error {

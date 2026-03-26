@@ -63,7 +63,7 @@ describe('AdminSendCardBatchListView', () => {
       pageSize: 20,
     })
     expect(wrapper.text()).toContain('batch-20260324-01')
-    expect(wrapper.text()).toContain('partial_failed')
+    expect(wrapper.text()).toContain('部分失败')
     expect(wrapper.text()).toContain('118/2')
   })
 

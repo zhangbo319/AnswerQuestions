@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ActionFooter from '../components/ActionFooter.vue'
+import AdminAsideCard from '../components/AdminAsideCard.vue'
 import ExamQuestionBlock from '../components/ExamQuestionBlock.vue'
 import ExamQuestionNavigator from '../components/ExamQuestionNavigator.vue'
 import StatusBanner from '../components/StatusBanner.vue'
@@ -401,117 +402,192 @@ onBeforeUnmount(() => {
     :identity-title="`sheetId ${examData?.sheetId || sheetId || '-'}`"
     :identity-subtitle="`${examData?.questions.length || 0} 题`"
   >
-    <ExamQuestionNavigator
-      v-if="examData?.questions?.length"
-      :total="examData.questions.length"
-      :current-index="currentIndex"
-      @select="currentIndex = $event"
-    />
+    <section class="exam-answer__layout">
+      <div class="exam-answer__main">
+        <ExamQuestionNavigator
+          v-if="examData?.questions?.length"
+          :total="examData.questions.length"
+          :current-index="currentIndex"
+          @select="currentIndex = $event"
+        />
 
-    <StatusBanner
-      v-if="loading"
-      tone="info"
-      title="正在加载"
-      message="正在同步正式答题数据与剩余倒计时。"
-    />
-    <StatusBanner
-      v-if="networkMessage"
-      tone="warning"
-      title="网络波动"
-      :message="networkMessage"
-    />
-    <StatusBanner
-      v-if="countdownSeconds === 0"
-      tone="warning"
-      title="作答超时"
-      message="当前场次已超时，系统正在为你自动交卷。"
-    />
-    <StatusBanner
-      v-if="successMessage"
-      tone="success"
-      title="暂存成功"
-      :message="successMessage"
-    />
-    <StatusBanner
-      v-if="hasUnsyncedChanges && !networkMessage"
-      tone="warning"
-      title="存在未同步答案"
-      message="当前仍有最新作答尚未同步，离开页面前请确认网络状态或手动暂存。"
-    />
-    <StatusBanner
-      v-if="recoveryMessage"
-      tone="success"
-      title="网络恢复"
-      :message="recoveryMessage"
-    />
-    <StatusBanner
-      v-if="errorMessage"
-      tone="error"
-      title="操作失败"
-      :message="errorMessage"
-    />
+        <StatusBanner
+          v-if="loading"
+          tone="info"
+          title="正在加载"
+          message="正在同步正式答题数据与剩余倒计时。"
+        />
+        <StatusBanner
+          v-if="networkMessage"
+          tone="warning"
+          title="网络波动"
+          :message="networkMessage"
+        />
+        <StatusBanner
+          v-if="countdownSeconds === 0"
+          tone="warning"
+          title="作答超时"
+          message="当前场次已超时，系统正在为你自动交卷。"
+        />
+        <StatusBanner
+          v-if="successMessage"
+          tone="success"
+          title="暂存成功"
+          :message="successMessage"
+        />
+        <StatusBanner
+          v-if="hasUnsyncedChanges && !networkMessage"
+          tone="warning"
+          title="存在未同步答案"
+          message="当前仍有最新作答尚未同步，离开页面前请确认网络状态或手动暂存。"
+        />
+        <StatusBanner
+          v-if="recoveryMessage"
+          tone="success"
+          title="网络恢复"
+          :message="recoveryMessage"
+        />
+        <StatusBanner
+          v-if="errorMessage"
+          tone="error"
+          title="操作失败"
+          :message="errorMessage"
+        />
 
-    <ExamQuestionBlock
-      v-if="currentQuestion"
-      :question="currentQuestion"
-      :selected-single="getAnswerValue(currentQuestion)[0] ?? ''"
-      :selected-multiple="getAnswerValue(currentQuestion)"
-      :answer-text="getAnswerValue(currentQuestion)[0] ?? ''"
-      @update:single="updateSingle"
-      @update:multiple="updateMultiple"
-      @update:text="updateText"
-    />
+        <ExamQuestionBlock
+          v-if="currentQuestion"
+          :question="currentQuestion"
+          :selected-single="getAnswerValue(currentQuestion)[0] ?? ''"
+          :selected-multiple="getAnswerValue(currentQuestion)"
+          :answer-text="getAnswerValue(currentQuestion)[0] ?? ''"
+          @update:single="updateSingle"
+          @update:multiple="updateMultiple"
+          @update:text="updateText"
+        />
 
-    <StatusBanner
-      v-else-if="!loading"
-      tone="warning"
-      title="暂无题目"
-      message="当前答卷还没有可展示的题目，请返回准入页重新进入。"
-    />
+        <StatusBanner
+          v-else-if="!loading"
+          tone="warning"
+          title="暂无题目"
+          message="当前答卷还没有可展示的题目，请返回准入页重新进入。"
+        />
 
-    <ActionFooter>
-      <button data-testid="save-answer" class="exam-answer__secondary" :disabled="saving" @click="handleSave">
-        {{ saving ? '暂存中...' : '暂存答案' }}
-      </button>
-      <button
-        data-testid="submit-exam"
-        class="exam-answer__primary"
-        :disabled="submitting || countdownSeconds === 0 || !examData"
-        @click="handleSubmit"
-      >
-        {{ submitting ? '交卷中...' : '提交答卷' }}
-      </button>
-      <button class="exam-answer__ghost" type="button" @click="router.push({ name: 'exam-gate', query: { sessionCode } })">
-        返回准入页
-      </button>
-    </ActionFooter>
+        <ActionFooter>
+          <button data-testid="save-answer" class="exam-answer__secondary" :disabled="saving" @click="handleSave">
+            {{ saving ? '暂存中...' : '暂存答案' }}
+          </button>
+          <button
+            data-testid="submit-exam"
+            class="exam-answer__primary"
+            :disabled="submitting || countdownSeconds === 0 || !examData"
+            @click="handleSubmit"
+          >
+            {{ submitting ? '交卷中...' : '提交答卷' }}
+          </button>
+          <button class="exam-answer__ghost" type="button" @click="router.push({ name: 'exam-gate', query: { sessionCode } })">
+            返回准入页
+          </button>
+        </ActionFooter>
+      </div>
+
+      <aside class="exam-answer__aside">
+        <AdminAsideCard
+          title="作答说明"
+          description="正式答题页会持续维护当前题目、导航状态和剩余倒计时。"
+          :items="[
+            '支持手动暂存，系统也会按节奏自动暂存。',
+            '网络恢复后会继续同步未提交内容。',
+            '提交答卷前可通过左侧导航检查各题作答情况。'
+          ]"
+        />
+        <AdminAsideCard title="当前摘要">
+          <dl class="exam-answer__aside-metrics">
+            <div>
+              <dt>当前题号</dt>
+              <dd>{{ examData?.questions?.length ? `${currentIndex + 1}/${examData.questions.length}` : '待加载' }}</dd>
+            </div>
+            <div>
+              <dt>同步状态</dt>
+              <dd>{{ hasUnsyncedChanges ? '存在未同步答案' : '已同步' }}</dd>
+            </div>
+            <div>
+              <dt>倒计时</dt>
+              <dd>{{ countdownText }}</dd>
+            </div>
+          </dl>
+        </AdminAsideCard>
+      </aside>
+    </section>
   </UserFlowShell>
 </template>
 
 <style scoped>
+.exam-answer__layout {
+  width: min(100%, 72rem);
+  display: grid;
+  grid-template-columns: minmax(0, 2.15fr) minmax(16rem, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.exam-answer__main,
+.exam-answer__aside {
+  display: grid;
+  gap: 1rem;
+}
+
+.exam-answer__aside-metrics {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.exam-answer__aside-metrics div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.exam-answer__aside-metrics dt {
+  color: #909399;
+}
+
+.exam-answer__aside-metrics dd {
+  margin: 0;
+  color: #303133;
+  font-weight: 600;
+}
+
 .exam-answer__primary,
 .exam-answer__secondary,
 .exam-answer__ghost {
-  border-radius: 999px;
-  padding: 0.95rem 1rem;
+  border-radius: 4px;
+  padding: 0.85rem 1rem;
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .exam-answer__primary {
-  border: 0;
-  color: #eff6ff;
-  background: linear-gradient(135deg, #2563eb, #38bdf8);
+  border: 1px solid #409eff;
+  color: #fff;
+  background: #409eff;
 }
 
 .exam-answer__secondary {
-  border: 0;
-  color: #172033;
-  background: rgba(241, 245, 249, 0.92);
+  border: 1px solid #dcdfe6;
+  color: #606266;
+  background: #fff;
 }
 
 .exam-answer__ghost {
-  border: 1px solid rgba(148, 163, 184, 0.26);
-  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid #dcdfe6;
+  background: #fff;
+  color: #606266;
+}
+
+@media (max-width: 960px) {
+  .exam-answer__layout {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

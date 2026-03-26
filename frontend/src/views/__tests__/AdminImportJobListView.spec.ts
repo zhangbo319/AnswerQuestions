@@ -87,7 +87,7 @@ describe('AdminImportJobListView', () => {
     })
     expect(wrapper.text()).toContain('bank-a.xlsx')
     expect(wrapper.text()).toContain('三月题库')
-    expect(wrapper.text()).toContain('questionnaire')
+    expect(wrapper.text()).toContain('问卷题库')
 
     await wrapper.get('[data-testid="retry-import-job-8101"]').trigger('click')
     expect(retryImportJob).toHaveBeenCalledWith(8101)

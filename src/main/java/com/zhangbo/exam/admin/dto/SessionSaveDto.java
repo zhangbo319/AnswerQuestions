@@ -5,6 +5,8 @@ public record SessionSaveDto(
         Long paperId,
         String sessionName,
         String bgType,
-        String bgValue
+        String bgValue,
+        Integer enableH5Entry,
+        Integer enableSseTrialMode
 ) {
 }

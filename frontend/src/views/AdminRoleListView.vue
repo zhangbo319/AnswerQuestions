@@ -3,6 +3,10 @@ import { onMounted, reactive, ref } from 'vue'
 import { listAdminMenus } from '../api/adminMenu'
 import { getAdminRoleDetail, listAdminRoles, saveAdminRole } from '../api/adminRole'
 import type { AdminMenuOption, AdminRoleListItem, AdminRoleSavePayload } from '../types/adminRole'
+import AdminDialog from '../components/AdminDialog.vue'
+import AdminPagination from '../components/AdminPagination.vue'
+import AdminAsideCard from '../components/AdminAsideCard.vue'
+import AdminEmptyState from '../components/AdminEmptyState.vue'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -15,6 +19,8 @@ const drawerVisible = ref(false)
 const query = reactive({
   keyword: '',
   status: '',
+  pageNo: 1,
+  pageSize: 20,
 })
 
 const form = reactive<AdminRoleSavePayload>({
@@ -34,11 +40,7 @@ function resetForm() {
 }
 
 async function loadMenuOptions() {
-  const menus = await listAdminMenus({
-    status: 1,
-    menuType: undefined,
-    keyword: undefined,
-  })
+  const menus = await listAdminMenus({ status: 1, menuType: undefined, keyword: undefined })
   menuOptions.value = flattenMenuOptions(menus)
 }
 
@@ -56,8 +58,8 @@ async function loadRoles() {
     const data = await listAdminRoles({
       keyword: query.keyword.trim() || undefined,
       status: query.status ? Number(query.status) : undefined,
-      pageNo: 1,
-      pageSize: 20,
+      pageNo: query.pageNo,
+      pageSize: query.pageSize,
     })
     roles.value = data.records
     total.value = data.total
@@ -68,20 +70,32 @@ async function loadRoles() {
   }
 }
 
+function handleQuery() {
+  query.pageNo = 1
+  loadRoles()
+}
+
+function updatePageNo(pageNo: number) {
+  query.pageNo = pageNo
+  loadRoles()
+}
+
+function updatePageSize(pageSize: number) {
+  query.pageSize = pageSize
+  query.pageNo = 1
+  loadRoles()
+}
+
 async function openCreate() {
   resetForm()
-  if (!menuOptions.value.length) {
-    await loadMenuOptions()
-  }
+  if (!menuOptions.value.length) await loadMenuOptions()
   drawerVisible.value = true
 }
 
 async function openEdit(roleId: number) {
   errorMessage.value = ''
   try {
-    if (!menuOptions.value.length) {
-      await loadMenuOptions()
-    }
+    if (!menuOptions.value.length) await loadMenuOptions()
     const detail = await getAdminRoleDetail(roleId)
     form.id = detail.id
     form.roleName = detail.roleName
@@ -117,50 +131,84 @@ onMounted(loadRoles)
 </script>
 
 <template>
-  <main class="admin-role-list">
-    <section class="admin-role-list__hero">
+  <main class="admin-role-list admin-page">
+    <section class="admin-role-list__hero admin-page__hero">
       <div>
-        <p class="admin-role-list__eyebrow">Admin Roles</p>
+        <p class="admin-role-list__eyebrow admin-page__eyebrow">系统角色管理</p>
         <h1>角色管理</h1>
-        <p class="admin-role-list__intro">维护角色标识、菜单授权和启停状态。</p>
+        <p class="admin-role-list__intro admin-page__intro">维护角色标识、菜单授权和启停状态。</p>
       </div>
-      <button data-testid="create-role" type="button" class="admin-role-list__button" @click="openCreate">新建角色</button>
+      <div class="admin-page__hero-actions">
+        <button data-testid="create-role" type="button" class="admin-role-list__button" @click="openCreate">新建角色</button>
+      </div>
     </section>
 
     <section class="admin-role-list__filters">
-      <label><span>关键字</span><input v-model="query.keyword" placeholder="角色名/标识" /></label>
-      <label>
-        <span>状态</span>
-        <select v-model="query.status">
-          <option value="">全部</option>
-          <option value="1">启用</option>
-          <option value="0">停用</option>
-        </select>
-      </label>
-      <button type="button" class="admin-role-list__button" @click="loadRoles">刷新</button>
-    </section>
-
-    <section class="admin-role-list__panel">
-      <header class="admin-role-list__panel-header"><h2>角色列表</h2><span>共 {{ total }} 条</span></header>
-      <p v-if="loading" class="admin-role-list__tip">正在加载角色列表...</p>
-      <p v-if="errorMessage" class="admin-role-list__error">{{ errorMessage }}</p>
-      <div v-if="roles.length" class="admin-role-list__table">
-        <article v-for="item in roles" :key="item.id" class="admin-role-list__row">
-          <div class="admin-role-list__main"><strong>{{ item.roleName }}</strong><p>{{ item.roleKey }}</p></div>
-          <div><span>状态</span><strong>{{ item.status === 1 ? '启用' : '停用' }}</strong></div>
-          <div><span>菜单数</span><strong>{{ item.menuCount }}</strong></div>
-          <div class="admin-role-list__actions"><button type="button" @click="openEdit(item.id)">编辑</button></div>
-        </article>
+      <div class="admin-page__filters-grid">
+        <label><span>关键字</span><input v-model="query.keyword" placeholder="角色名/标识" /></label>
+        <label>
+          <span>状态</span>
+          <select v-model="query.status">
+            <option value="">全部</option>
+            <option value="1">启用</option>
+            <option value="0">停用</option>
+          </select>
+        </label>
+        <button type="button" class="admin-role-list__button" @click="handleQuery">查询</button>
       </div>
-      <p v-else-if="!loading" class="admin-role-list__tip">当前没有匹配的角色记录。</p>
     </section>
 
-    <section v-if="drawerVisible" class="admin-role-list__editor">
-      <header class="admin-role-list__panel-header">
-        <h2>{{ form.id ? `编辑角色 #${form.id}` : '新建角色' }}</h2>
-        <button type="button" @click="drawerVisible = false">关闭</button>
-      </header>
-      <div class="admin-role-list__form">
+    <section class="admin-page__metrics">
+      <div class="admin-page__metric"><span>当前角色总数</span><strong>{{ total }}</strong></div>
+      <div class="admin-page__metric"><span>当前页启用角色</span><strong>{{ roles.filter((item) => item.status === 1).length }}</strong></div>
+      <div class="admin-page__metric"><span>当前页菜单授权数</span><strong>{{ roles.reduce((sum, item) => sum + item.menuCount, 0) }}</strong></div>
+    </section>
+
+    <section class="admin-page__split">
+      <section class="admin-role-list__panel">
+        <header class="admin-role-list__panel-header">
+          <h2>角色列表</h2>
+          <span class="admin-page__panel-note">共 {{ total }} 条</span>
+        </header>
+        <p v-if="loading" class="admin-role-list__tip">正在加载角色列表...</p>
+        <p v-if="errorMessage" class="admin-role-list__error">{{ errorMessage }}</p>
+        <div v-if="roles.length" class="admin-role-list__table">
+          <div class="admin-page__table-head">
+            <span>角色名 / 标识 / 状态 / 菜单数</span>
+            <span>右侧直接编辑角色与菜单授权</span>
+          </div>
+          <article v-for="item in roles" :key="item.id" class="admin-role-list__row admin-page__list-row">
+            <div class="admin-page__list-main"><strong>{{ item.roleName }}</strong><p>{{ item.roleKey }}</p></div>
+            <div><span>状态</span><strong class="admin-page__tag">{{ item.status === 1 ? '启用' : '停用' }}</strong></div>
+            <div><span>菜单数</span><strong>{{ item.menuCount }}</strong></div>
+            <div class="admin-page__list-actions"><button type="button" @click="openEdit(item.id)">编辑</button></div>
+          </article>
+          <AdminPagination
+            :total="total"
+            :page-no="query.pageNo"
+            :page-size="query.pageSize"
+            :current-size="roles.length"
+            @update:page-no="updatePageNo"
+            @update:page-size="updatePageSize"
+          />
+        </div>
+        <AdminEmptyState v-else-if="!loading" text="当前没有匹配的角色记录。" />
+      </section>
+
+      <aside class="admin-page__side-stack">
+        <AdminAsideCard
+          title="授权建议"
+          :items="[
+            '角色标识建议保持唯一且可读，便于接口权限追踪。',
+            '菜单权限优先按业务域拆分，再按按钮颗粒度补充授权。',
+            '停用角色不会删除历史绑定关系，但对应菜单不会再展示给用户。',
+          ]"
+        />
+      </aside>
+    </section>
+
+    <AdminDialog v-if="drawerVisible" :title="form.id ? `编辑角色 #${form.id}` : '新建角色'" width="760px" @close="drawerVisible = false">
+      <div class="admin-page__editor-form">
         <label><span>角色名称</span><input data-testid="role-name" v-model="form.roleName" /></label>
         <label><span>角色标识</span><input data-testid="role-key" v-model="form.roleKey" /></label>
         <label>
@@ -170,39 +218,49 @@ onMounted(loadRoles)
             <option :value="0">停用</option>
           </select>
         </label>
-        <label class="admin-role-list__full">
+        <label class="admin-page__editor-form--full">
           <span>菜单权限</span>
           <select multiple :value="form.menuIds.map(String)" @change="updateMenuIds(Array.from(($event.target as HTMLSelectElement).selectedOptions).map((option) => option.value))">
             <option v-for="menu in menuOptions" :key="menu.id" :value="String(menu.id)">
-              {{ menu.menuName }} / {{ menu.menuType }}
+              {{ menu.menuName }} / {{ menu.menuType === 'directory' ? '目录' : menu.menuType === 'menu' ? '菜单' : '按钮' }}
             </option>
           </select>
         </label>
       </div>
-      <footer class="admin-role-list__editor-actions">
+      <footer class="admin-page__editor-actions">
         <button data-testid="save-role" type="button" class="admin-role-list__button" :disabled="saving" @click="submit">
           {{ saving ? '保存中...' : '保存角色' }}
         </button>
       </footer>
-    </section>
+    </AdminDialog>
   </main>
 </template>
 
 <style scoped>
-.admin-role-list { max-width: 72rem; margin: 0 auto; padding: 1.25rem 1rem 2rem; display: grid; gap: 1rem; }
-.admin-role-list__hero,.admin-role-list__filters,.admin-role-list__panel,.admin-role-list__editor { background: rgba(255,255,255,.92); border-radius: 1.5rem; padding: 1.25rem; box-shadow: 0 20px 50px rgba(15,23,42,.08); }
-.admin-role-list__hero,.admin-role-list__panel-header,.admin-role-list__row { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
-.admin-role-list__filters,.admin-role-list__form { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .8rem; }
-.admin-role-list__full { grid-column: 1 / -1; }
-.admin-role-list__table { display: grid; gap: .75rem; }
-.admin-role-list__row { padding: 1rem; border-radius: 1rem; background: rgba(248,250,252,.96); }
-.admin-role-list__main p,.admin-role-list__tip { margin: 0; color: #64748b; }
+.admin-role-list { max-width: 1280px; }
+.admin-role-list__hero,
+.admin-role-list__filters,
+.admin-role-list__panel,
+.admin-role-list__editor {
+  background: #fff;
+  border-radius: 4px;
+  padding: 16px 20px;
+  box-shadow: none;
+  border: 1px solid #ebeef5;
+}
+.admin-role-list__hero { min-height: 96px; }
 .admin-role-list__eyebrow { margin: 0; letter-spacing: .16em; text-transform: uppercase; color: #2563eb; font-size: .82rem; }
-.admin-role-list__intro,.admin-role-list__error { margin: .35rem 0 0; }
+.admin-role-list__button,.admin-role-list__panel button { border-radius: 4px; padding: 8px 14px; font-weight: 600; background: #fff; }
+.admin-role-list__panel-header { display: flex; justify-content: space-between; align-items: center; }
+.admin-role-list__row { grid-template-columns: 2fr repeat(2, 1fr) auto; }
+.admin-role-list__tip,.admin-role-list__error { margin: 0; }
 .admin-role-list__error { color: #dc2626; }
-.admin-role-list__button,.admin-role-list__actions button,.admin-role-list__panel-header button { border: 0; border-radius: 999px; padding: .85rem 1rem; font-weight: 700; background: rgba(241,245,249,.96); }
-.admin-role-list__form label,.admin-role-list__filters label { display: grid; gap: .45rem; }
-.admin-role-list__form input,.admin-role-list__form select,.admin-role-list__filters input,.admin-role-list__filters select { border: 1px solid rgba(148,163,184,.28); border-radius: 1rem; padding: .85rem .95rem; }
-.admin-role-list__editor-actions { margin-top: 1rem; display: flex; justify-content: flex-end; }
-@media (max-width: 768px) { .admin-role-list__hero,.admin-role-list__panel-header,.admin-role-list__row,.admin-role-list__filters,.admin-role-list__form { grid-template-columns: 1fr; display: grid; } }
+@media (max-width: 960px) {
+  .admin-role-list__hero,
+  .admin-role-list__row,
+  .admin-role-list__panel-header {
+    grid-template-columns: 1fr;
+    display: grid;
+  }
+}
 </style>

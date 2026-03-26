@@ -63,20 +63,30 @@ onMounted(loadDetail)
 </script>
 
 <template>
-  <main class="admin-question-bank-editor">
-    <section class="admin-question-bank-editor__hero">
+  <main class="admin-question-bank-editor admin-page">
+    <section class="admin-question-bank-editor__hero admin-page__hero">
       <div>
-        <p class="admin-question-bank-editor__eyebrow">Admin Question Bank Editor</p>
+        <p class="admin-question-bank-editor__eyebrow admin-page__eyebrow">题库基础配置</p>
         <h1>{{ bankId ? '编辑题库' : '新建题库' }}</h1>
-        <p class="admin-question-bank-editor__intro">先维护题库基础信息，再进入详情页维护题目与选项。</p>
+        <p class="admin-question-bank-editor__intro admin-page__intro">先维护题库基础信息，再进入详情页维护题目与选项。</p>
       </div>
-      <router-link class="admin-question-bank-editor__link" :to="{ name: 'admin-question-bank-list' }">
-        返回题库列表
-      </router-link>
+      <div class="admin-page__hero-actions">
+        <router-link class="admin-question-bank-editor__link" :to="{ name: 'admin-question-bank-list' }">
+          返回题库列表
+        </router-link>
+      </div>
+    </section>
+
+    <section class="admin-page__metrics">
+      <div class="admin-page__metric"><span>题库类型</span><strong>{{ form.bankType === 'exam' ? '考试题库' : '问卷题库' }}</strong></div>
+      <div class="admin-page__metric"><span>来源方式</span><strong>{{ form.sourceType === 'manual' ? '手工维护' : '导入生成' }}</strong></div>
+      <div class="admin-page__metric"><span>启停状态</span><strong>{{ form.status === '1' ? '启用' : '停用' }}</strong></div>
+      <div class="admin-page__metric"><span>编辑模式</span><strong>{{ bankId ? '编辑现有题库' : '新建题库' }}</strong></div>
     </section>
 
     <section class="admin-question-bank-editor__panel">
       <p v-if="loading" class="admin-question-bank-editor__tip">正在加载题库详情...</p>
+      <div class="admin-page__editor-form">
       <label>
         <span>题库名称</span>
         <input data-testid="bank-name" v-model="form.bankName" placeholder="请输入题库名称" />
@@ -84,28 +94,31 @@ onMounted(loadDetail)
       <label>
         <span>题库类型</span>
         <select data-testid="bank-type" v-model="form.bankType">
-          <option value="exam">exam</option>
-          <option value="questionnaire">questionnaire</option>
+          <option value="exam">考试题库</option>
+          <option value="questionnaire">问卷题库</option>
         </select>
       </label>
       <label>
         <span>来源类型</span>
         <select data-testid="bank-source-type" v-model="form.sourceType">
-          <option value="manual">manual</option>
-          <option value="import">import</option>
+          <option value="manual">手工维护</option>
+          <option value="import">导入生成</option>
         </select>
       </label>
       <label>
         <span>状态</span>
         <select data-testid="bank-status" v-model="form.status">
-          <option value="1">1</option>
-          <option value="0">0</option>
+          <option value="1">启用</option>
+          <option value="0">停用</option>
         </select>
       </label>
+      </div>
 
-      <button data-testid="save-bank" type="button" class="admin-question-bank-editor__button" :disabled="saving" @click="submit">
-        {{ saving ? '保存中...' : '保存题库' }}
-      </button>
+      <div class="admin-page__editor-actions">
+        <button data-testid="save-bank" type="button" class="admin-question-bank-editor__button" :disabled="saving" @click="submit">
+          {{ saving ? '保存中...' : '保存题库' }}
+        </button>
+      </div>
       <p v-if="successMessage" class="admin-question-bank-editor__success">{{ successMessage }}</p>
       <p v-if="errorMessage" class="admin-question-bank-editor__error">{{ errorMessage }}</p>
     </section>
@@ -114,63 +127,41 @@ onMounted(loadDetail)
 
 <style scoped>
 .admin-question-bank-editor {
-  max-width: 56rem;
-  margin: 0 auto;
-  padding: 1.25rem 1rem 2rem;
-  display: grid;
-  gap: 1rem;
+  max-width: 1320px;
 }
 
-.admin-question-bank-editor__hero,
 .admin-question-bank-editor__panel {
-  background: rgba(255, 255, 255, 0.92);
-  border-radius: 1.5rem;
-  padding: 1.25rem;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
-}
-
-.admin-question-bank-editor__hero {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.admin-question-bank-editor__eyebrow {
-  margin: 0;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #2563eb;
-  font-size: 0.82rem;
-}
-
-.admin-question-bank-editor__intro,
-.admin-question-bank-editor__panel span {
-  color: #64748b;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  padding: 20px;
 }
 
 .admin-question-bank-editor__link,
 .admin-question-bank-editor__button {
-  border-radius: 999px;
-  padding: 0.85rem 1rem;
-  font-weight: 700;
-  background: rgba(241, 245, 249, 0.96);
+  min-height: 32px;
+  padding: 8px 15px;
+  border-radius: 4px;
+  font-weight: 500;
 }
 
-.admin-question-bank-editor__panel {
-  display: grid;
-  gap: 0.85rem;
+.admin-question-bank-editor__link {
+  border: 1px solid #dcdfe6;
+  background: #fff;
+  color: #606266;
 }
 
-.admin-question-bank-editor__panel label {
-  display: grid;
-  gap: 0.45rem;
+.admin-question-bank-editor__button {
+  border: 1px solid #409eff;
+  background: #409eff;
+  color: #fff;
 }
 
 .admin-question-bank-editor__panel input,
 .admin-question-bank-editor__panel select {
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 1rem;
-  padding: 0.85rem 0.95rem;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  padding: 8px 12px;
 }
 
 .admin-question-bank-editor__success {
@@ -188,10 +179,4 @@ onMounted(loadDetail)
   color: #dc2626;
 }
 
-@media (max-width: 720px) {
-  .admin-question-bank-editor__hero {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-}
 </style>

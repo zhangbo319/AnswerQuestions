@@ -80,20 +80,41 @@ public class SessionServiceImpl implements SessionService {
                 .eq(StringUtils.hasText(queryDto.status()), ExamSessionEntity::getStatus, queryDto.status())
                 .orderByDesc(ExamSessionEntity::getId);
         Page<ExamSessionEntity> resultPage = examSessionMapper.selectPage(page, wrapper);
-        List<Long> paperIds = resultPage.getRecords().stream().map(ExamSessionEntity::getPaperId).distinct().toList();
-        Map<Long, String> paperNameMap = examPaperMapper.selectBatchIds(paperIds).stream()
+        List<Long> paperIds = resultPage.getRecords().stream()
+                .map(ExamSessionEntity::getPaperId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, String> paperNameMap = paperIds.isEmpty()
+                ? Map.of()
+                : examPaperMapper.selectBatchIds(paperIds).stream()
                 .collect(Collectors.toMap(ExamPaperEntity::getId, ExamPaperEntity::getPaperName));
         return new PageResponse<>(
-                resultPage.getTotal(),
+                resolvePageTotal(resultPage.getTotal(), wrapper, resultPage.getRecords().size()),
                 resultPage.getRecords().stream().map(session -> new SessionListItemVo(
                         session.getId(),
                         session.getSessionName(),
                         session.getSessionCode(),
                         session.getStatus(),
                         paperNameMap.get(session.getPaperId()),
-                        session.getManualClosedFlag()
+                        session.getManualClosedFlag(),
+                        session.getEnableH5Entry(),
+                        session.getEnableSseTrialMode()
                 )).toList()
         );
+    }
+
+    private long resolvePageTotal(Long pageTotal,
+                                  LambdaQueryWrapper<ExamSessionEntity> wrapper,
+                                  int recordSize) {
+        if (pageTotal != null && pageTotal > 0) {
+            return pageTotal;
+        }
+        Long counted = examSessionMapper.selectCount(wrapper);
+        if (counted != null && counted > 0) {
+            return counted;
+        }
+        return recordSize;
     }
 
     @Override
@@ -107,7 +128,9 @@ public class SessionServiceImpl implements SessionService {
                 session.getStatus(),
                 session.getBgType(),
                 session.getBgValue(),
-                session.getManualClosedFlag()
+                session.getManualClosedFlag(),
+                session.getEnableH5Entry(),
+                session.getEnableSseTrialMode()
         );
     }
 
@@ -131,11 +154,14 @@ public class SessionServiceImpl implements SessionService {
                 .filter(log -> actualQuery.createdAtFrom() == null || (log.getCreatedAt() != null && !log.getCreatedAt().isBefore(actualQuery.createdAtFrom())))
                 .filter(log -> actualQuery.createdAtTo() == null || (log.getCreatedAt() != null && !log.getCreatedAt().isAfter(actualQuery.createdAtTo())))
                 .toList();
-        Map<Long, String> userNameMap = feishuUserMapper.selectBatchIds(filteredLogs.stream()
-                        .map(AnswerAccessLogEntity::getUserId)
-                        .filter(Objects::nonNull)
-                        .distinct()
-                        .toList()).stream()
+        List<Long> userIds = filteredLogs.stream()
+                .map(AnswerAccessLogEntity::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, String> userNameMap = userIds.isEmpty()
+                ? Map.of()
+                : feishuUserMapper.selectBatchIds(userIds).stream()
                 .collect(Collectors.toMap(FeishuUserEntity::getId, FeishuUserEntity::getName));
         int pageNo = actualQuery.pageNo() == null || actualQuery.pageNo() < 1 ? 1 : actualQuery.pageNo();
         int pageSize = actualQuery.pageSize() == null || actualQuery.pageSize() < 1 ? 10 : actualQuery.pageSize();
@@ -173,7 +199,8 @@ public class SessionServiceImpl implements SessionService {
                 new LambdaQueryWrapper<ExamSessionReceiverEntity>()
                         .eq(ExamSessionReceiverEntity::getSessionId, session.getId())
         );
-        if (receivers == null || receivers.isEmpty()) {
+        boolean enableH5Entry = Integer.valueOf(1).equals(session.getEnableH5Entry());
+        if (!enableH5Entry && (receivers == null || receivers.isEmpty())) {
             errors.add("接收人不能为空");
         }
         List<ExamPaperQuestionEntity> questions = examPaperQuestionMapper.selectList(
@@ -197,6 +224,8 @@ public class SessionServiceImpl implements SessionService {
             entity.setSessionCode(buildSessionCode());
             entity.setBgType(saveDto.bgType());
             entity.setBgValue(saveDto.bgValue());
+            entity.setEnableH5Entry(normalizeFlag(saveDto.enableH5Entry()));
+            entity.setEnableSseTrialMode(normalizeFlag(saveDto.enableSseTrialMode()));
             entity.setStatus("draft");
             entity.setManualClosedFlag(0);
             examSessionMapper.insert(entity);
@@ -213,6 +242,8 @@ public class SessionServiceImpl implements SessionService {
         existing.setSessionName(saveDto.sessionName());
         existing.setBgType(saveDto.bgType());
         existing.setBgValue(saveDto.bgValue());
+        existing.setEnableH5Entry(normalizeFlag(saveDto.enableH5Entry()));
+        existing.setEnableSseTrialMode(normalizeFlag(saveDto.enableSseTrialMode()));
         examSessionMapper.updateById(existing);
         insertSessionOperationLog(existing.getId(), "save",
                 "{\"paperId\":" + existing.getPaperId() + ",\"status\":\"" + existing.getStatus() + "\"}");
@@ -255,7 +286,7 @@ public class SessionServiceImpl implements SessionService {
         ReportExportJobLogEntity log = new ReportExportJobLogEntity();
         log.setSessionId(sessionId);
         log.setPaperId(null);
-        log.setOperatorId(0L);
+        log.setOperatorId(null);
         log.setOperationType(operationType);
         log.setTargetType("session");
         log.setTargetId(sessionId);
@@ -290,6 +321,10 @@ public class SessionServiceImpl implements SessionService {
 
     private String buildSessionCode() {
         return "S-" + LocalDateTime.now().format(SESSION_CODE_FORMATTER);
+    }
+
+    private Integer normalizeFlag(Integer flag) {
+        return Integer.valueOf(1).equals(flag) ? 1 : 0;
     }
 
     private void validatePaperScoreConfig(ExamPaperEntity paper,

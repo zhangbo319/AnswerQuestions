@@ -53,6 +53,12 @@ export interface QuestionBankDetail {
   questions: QuestionBankQuestionItem[]
 }
 
+export interface QuestionBankQuestionQueryPayload {
+  bankId: number
+  pageNo?: number
+  pageSize?: number
+}
+
 export interface QuestionBankQuestionSavePayload {
   bankId: number
   questions: Array<{

@@ -7,10 +7,12 @@ const { hasAdminPerm } = vi.hoisted(() => ({
 }))
 
 const getAdminQuestionBankDetail = vi.fn()
+const listAdminQuestionBankQuestions = vi.fn()
 const saveAdminQuestionBankQuestions = vi.fn()
 
 vi.mock('../../api/adminQuestionBank', () => ({
   getAdminQuestionBankDetail,
+  listAdminQuestionBankQuestions,
   saveAdminQuestionBankQuestions,
 }))
 
@@ -23,6 +25,7 @@ describe('AdminQuestionBankDetailView', () => {
     hasAdminPerm.mockReset()
     hasAdminPerm.mockReturnValue(true)
     getAdminQuestionBankDetail.mockReset()
+    listAdminQuestionBankQuestions.mockReset()
     saveAdminQuestionBankQuestions.mockReset()
   })
 
@@ -33,7 +36,11 @@ describe('AdminQuestionBankDetailView', () => {
       bankType: 'exam',
       sourceType: 'import',
       status: 1,
-      questions: [
+      questions: [],
+    })
+    listAdminQuestionBankQuestions.mockResolvedValue({
+      total: 1,
+      records: [
         {
           id: 1,
           questionType: 'single',
@@ -72,6 +79,7 @@ describe('AdminQuestionBankDetailView', () => {
     await flushPromises()
 
     expect(getAdminQuestionBankDetail).toHaveBeenCalledWith(2001)
+    expect(listAdminQuestionBankQuestions).toHaveBeenCalledWith({ bankId: 2001, pageNo: 1, pageSize: 10 })
     expect(wrapper.text()).toContain('三月企业竞赛题库')
     expect(wrapper.text()).toContain('编辑题库')
     expect(wrapper.text()).toContain('新增题目')
@@ -90,6 +98,10 @@ describe('AdminQuestionBankDetailView', () => {
       sourceType: 'import',
       status: 1,
       questions: [],
+    })
+    listAdminQuestionBankQuestions.mockResolvedValue({
+      total: 0,
+      records: [],
     })
 
     const { default: AdminQuestionBankDetailView } = await import('../AdminQuestionBankDetailView.vue')
@@ -126,6 +138,19 @@ describe('AdminQuestionBankDetailView', () => {
       status: 1,
       questions: [],
     })
+    listAdminQuestionBankQuestions
+      .mockResolvedValueOnce({
+        total: 0,
+        records: [],
+      })
+      .mockResolvedValueOnce({
+        total: 0,
+        records: [],
+      })
+      .mockResolvedValueOnce({
+        total: 0,
+        records: [],
+      })
     saveAdminQuestionBankQuestions.mockResolvedValue(1)
 
     const { default: AdminQuestionBankDetailView } = await import('../AdminQuestionBankDetailView.vue')
@@ -177,5 +202,74 @@ describe('AdminQuestionBankDetailView', () => {
       ],
     })
     expect(wrapper.text()).toContain('题目已保存')
+  })
+
+  it('应支持切换为非单选题并按题型保存', async () => {
+    getAdminQuestionBankDetail.mockResolvedValue({
+      id: 2001,
+      bankName: '三月企业竞赛题库',
+      bankType: 'exam',
+      sourceType: 'import',
+      status: 1,
+      questions: [],
+    })
+    listAdminQuestionBankQuestions
+      .mockResolvedValueOnce({
+        total: 0,
+        records: [],
+      })
+      .mockResolvedValueOnce({
+        total: 0,
+        records: [],
+      })
+      .mockResolvedValueOnce({
+        total: 0,
+        records: [],
+      })
+    saveAdminQuestionBankQuestions.mockResolvedValue(1)
+
+    const { default: AdminQuestionBankDetailView } = await import('../AdminQuestionBankDetailView.vue')
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/admin/question-banks', name: 'admin-question-bank-list', component: { template: '<div>list</div>' } },
+        { path: '/admin/question-banks/:bankId/edit', name: 'admin-question-bank-edit', component: { template: '<div>edit</div>' } },
+        { path: '/admin/question-banks/import', name: 'admin-question-bank-import', component: { template: '<div>import</div>' } },
+        { path: '/admin/import-jobs', name: 'admin-import-job-list', component: { template: '<div>imports</div>' } },
+        { path: '/admin/question-banks/:bankId', name: 'admin-question-bank-detail', component: AdminQuestionBankDetailView },
+      ],
+    })
+    router.push({ name: 'admin-question-bank-detail', params: { bankId: '2001' } })
+    await router.isReady()
+
+    const wrapper = mount(AdminQuestionBankDetailView, {
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="add-question"]').trigger('click')
+    await wrapper.get('[data-testid="question-type-0"]').setValue('blank')
+    await wrapper.get('[data-testid="question-stem-0"]').setValue('请填写系统默认管理员用户名')
+    await wrapper.get('[data-testid="question-answer-0"]').setValue('admin')
+    await wrapper.get('[data-testid="question-analysis-0"]').setValue('管理员用户名为 admin')
+    await wrapper.get('[data-testid="save-questions"]').trigger('click')
+    await flushPromises()
+
+    expect(saveAdminQuestionBankQuestions).toHaveBeenCalledWith({
+      bankId: 2001,
+      questions: [
+        {
+          questionType: 'blank',
+          stem: '请填写系统默认管理员用户名',
+          correctAnswer: 'admin',
+          analysis: '管理员用户名为 admin',
+          score: 5,
+          categoryId: null,
+          requiredFlag: 1,
+          sortNo: 1,
+          options: [],
+        },
+      ],
+    })
   })
 })

@@ -51,17 +51,17 @@ public class AdminReportController {
     }
 
     @GetMapping("/question-stat/{sessionId}")
-    public ApiResponse<List<ReportQuestionStatVo>> questionStats(@RequestHeader("Authorization") String authorization,
-                                                                 @PathVariable Long sessionId,
-                                                                 ReportQueryDto queryDto) {
+    public ApiResponse<PageResponse<ReportQuestionStatVo>> questionStats(@RequestHeader("Authorization") String authorization,
+                                                                         @PathVariable Long sessionId,
+                                                                         ReportQueryDto queryDto) {
         adminPermissionGuard.requirePerm(authorization, "report:refresh");
         return ApiResponse.success(reportService.questionStats(sessionId, queryDto));
     }
 
     @GetMapping("/question-subjective-stat/{sessionId}")
-    public ApiResponse<List<ReportSubjectiveStatVo>> subjectiveQuestionStats(@RequestHeader("Authorization") String authorization,
-                                                                             @PathVariable Long sessionId,
-                                                                             ReportQueryDto queryDto) {
+    public ApiResponse<PageResponse<ReportSubjectiveStatVo>> subjectiveQuestionStats(@RequestHeader("Authorization") String authorization,
+                                                                                     @PathVariable Long sessionId,
+                                                                                     ReportQueryDto queryDto) {
         adminPermissionGuard.requirePerm(authorization, "report:refresh");
         return ApiResponse.success(reportService.subjectiveQuestionStats(sessionId, queryDto));
     }

@@ -45,11 +45,14 @@ public class OperationLogServiceImpl implements OperationLogService {
                 .filter(log -> actualQuery.createdAtFrom() == null || (log.getCreatedAt() != null && !log.getCreatedAt().isBefore(actualQuery.createdAtFrom())))
                 .filter(log -> actualQuery.createdAtTo() == null || (log.getCreatedAt() != null && !log.getCreatedAt().isAfter(actualQuery.createdAtTo())))
                 .toList();
-        Map<Long, String> operatorNameMap = feishuUserMapper.selectBatchIds(filteredLogs.stream()
-                        .map(ReportExportJobLogEntity::getOperatorId)
-                        .filter(Objects::nonNull)
-                        .distinct()
-                        .toList()).stream()
+        List<Long> operatorIds = filteredLogs.stream()
+                .map(ReportExportJobLogEntity::getOperatorId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, String> operatorNameMap = operatorIds.isEmpty()
+                ? Map.of()
+                : feishuUserMapper.selectBatchIds(operatorIds).stream()
                 .collect(Collectors.toMap(FeishuUserEntity::getId, FeishuUserEntity::getName));
         int pageNo = actualQuery.pageNo() == null || actualQuery.pageNo() < 1 ? 1 : actualQuery.pageNo();
         int pageSize = actualQuery.pageSize() == null || actualQuery.pageSize() < 1 ? 10 : actualQuery.pageSize();

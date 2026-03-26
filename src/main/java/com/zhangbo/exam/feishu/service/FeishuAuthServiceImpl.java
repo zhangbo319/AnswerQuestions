@@ -209,7 +209,7 @@ public class FeishuAuthServiceImpl implements FeishuAuthService {
         ReportExportJobLogEntity log = new ReportExportJobLogEntity();
         log.setSessionId(examSession == null ? null : examSession.getId());
         log.setPaperId(examSession == null ? null : examSession.getPaperId());
-        log.setOperatorId(0L);
+        log.setOperatorId(null);
         log.setOperationType(operationType);
         log.setTargetType("feishu_auth");
         log.setTargetId(examSession == null ? null : examSession.getId());
