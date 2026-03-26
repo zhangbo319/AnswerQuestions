@@ -178,7 +178,7 @@ function useTypewriter(speedMs = 25): TypewriterHandle
 **实现要点：**
 - 内部用 `setTimeout` 链驱动，每次 `onChar(char)` 后等待 `speedMs` ms 再处理下一个字符
 - `cancel()` 设置内部取消 flag；下一个 setTimeout 回调检查 flag 后停止，`Promise` 静默 resolve
-- **`speedMs === 0` 快速路径：** 用同步 `for` 循环逐字调用 `onChar`，调用 `onDone`，然后 `return`（**不经过任何 `setTimeout`、`Promise.resolve()` 或 `queueMicrotask`，零微任务跳跃**）。`type()` 返回的 Promise 在此路径下同步 resolve。`cancel()` 在 `speedMs === 0` 时是无操作（打字已同步完成）
+- **`speedMs === 0` 快速路径：** 用同步 `for` 循环逐字调用 `onChar`，调用 `onDone`，然后 `return`（不经过 `setTimeout`，无打字 timer）。`type()` 为 `async` 函数，caller await 时仍有一个微任务边界（async 函数固有的 Promise 包装），但**无额外 setTimeout / queueMicrotask**。`cancel()` 在 `speedMs === 0` 时是无操作（打字已同步完成）
 
 ### 3.3 `useTypingQueue.ts` — 最终接口
 
@@ -211,12 +211,14 @@ Props: `label: string`，`text: string`，`tone?: 'question' | 'answer'`，`done
 <section class="typewriter-panel" :data-tone="tone ?? 'question'">
   <div class="typewriter-panel__label">{{ label }}</div>
   <div class="typewriter-panel__content">
-    {{ text }}<span class="typewriter-panel__cursor" :class="{ 'is-done': done }">▋</span>
+    <template v-if="text.length > 0">{{ text }}<span class="typewriter-panel__cursor" :class="{ 'is-done': done }">▋</span></template>
+    <span v-else class="typewriter-panel__placeholder">···</span>
   </div>
 </section>
 ```
 
 - 光标：`animation: blink 0.8s step-end infinite`，`done` 为 true 时 `opacity: 0; transition: opacity 0.4s`（淡出）
+- 空态占位符 `···`：`color: var(--text-muted); font-style: italic`，`text` 有内容后自动消失
 - 样式继承 `StreamPanel` 的白卡风格，`white-space: pre-wrap`
 
 ### 3.5 `H5TrialView.vue` 改动
@@ -308,12 +310,21 @@ queue.enqueue({
 
 ```ts
 onBeforeUnmount(() => {
-  queue.flush()       // 取消进行中的打字，防止卸载后 setTimeout 继续触发
-  stopCountdown()     // 现有逻辑不变
+  queue.flush()                 // 取消进行中的打字，防止卸载后 setTimeout 继续触发
+  stopCountdown()               // 现有逻辑不变
+  window.removeEventListener(/* 现有键盘/事件监听 */)  // 现有逻辑保留不删
 })
 ```
 
+> `removeEventListener` 调用与现有 `H5TrialView` 中的清理逻辑一致保留，不因引入打字机而删除。
+
 **`question.value.stem` 的处理：** 现有代码在 `question_chunk` 回调中持续执行 `question.value.stem = streamState.questionText`，这条赋值**保留不动**（QuestionCard 的 badge 和 score header 依赖 `question` prop，需要 question 对象存在）。`stemDisplay` 仅用于 TypewriterPanel 的显示层，两者并行无冲突。
+
+**hint prop 处理：** 原 `StreamPanel` 支持 `hint` prop（用于 H5TrialView 中的提示文字）。`TypewriterPanel` 不支持 `hint`，对应的 hint 传递在 H5TrialView 中删除。此为有意决策——打字机面板的"标题 + 内容"结构已足够，独立 hint 增加复杂度但无必要。
+
+**answerText / analysisText 来源：** `streamState.answerText` 和 `streamState.analysisText` 由 `submitCurrentAnswer` 的 SSE 回调逐块拼接（每个 chunk 追加到字符串末尾）。`await submitCurrentAnswer(...)` 返回后这两个字符串已完整，打字机入队时传入完整字符串，逐字打出。
+
+**onChar 闭包 race 条件（已知限制）：** 若 `flush()` 在打字进行中被调用，当前字符的 `onChar` 回调可能在 `flush()` 返回后仍触发一次（race window：一个 setTimeout tick）。调用方在 `flush()` 后立即重置显示变量，该多余字符会被覆盖，对显示层无实际影响。此为已知限制，不额外处理。
 
 **`QuestionCard` 改动（prop 为可选，默认 `[]`）：**
 
@@ -374,11 +385,11 @@ export const TYPEWRITER_TEST_SPEED     = 0    // 测试环境：同步写入，�
 
 现有 8 个测试用例断言渲染文字（如 `'解析内容'`、`'自动重连后的题目'`）。引入打字机后文字不再瞬时出现，需适配：
 
-**方案：** 在 `src/test/setup.ts` 中用 `vi.mock` 将 `constants/typewriter` 所有速度常量替换为 `0`：
+**方案：** 在 `H5TrialView.spec.ts` 顶部用 `vi.mock` 将 `constants/typewriter` 所有速度常量替换为 `0`（**局部 mock，不放入 `setup.ts`，避免污染其他测试文件**）：
 
 ```ts
-// src/test/setup.ts
-vi.mock('@/constants/typewriter', () => ({
+// src/views/__tests__/H5TrialView.spec.ts（顶部，vi.hoisted 前或后均可）
+vi.mock('../../constants/typewriter', () => ({
   TYPEWRITER_STEM_SPEED: 0,
   TYPEWRITER_OPTION_SPEED: 0,
   TYPEWRITER_ANSWER_SPEED: 0,
@@ -387,17 +398,14 @@ vi.mock('@/constants/typewriter', () => ({
 }))
 ```
 
-`useTypewriter` 当 `speedMs === 0` 时走同步快速路径（`for` 循环逐字调用 `onChar`，无任何 `setTimeout` / `queueMicrotask`），Promise 立即 resolve。
+`useTypewriter` 当 `speedMs === 0` 时走快速路径（`for` 循环逐字调用 `onChar`，无 `setTimeout`），`type()` 为 `async` 函数，每个任务有一个微任务边界（async 固有 Promise 包装），但无 timer 延迟。
 
-`useTypingQueue` 在 `speedMs === 0` 时每个任务同步完成后立即取下一个，全队列同步清空。
+`useTypingQueue` 在 `speedMs === 0` 时每个任务在一个微任务边界后完成，全队列仅需 N 个微任务边界（N = 任务数）。
 
-由于 `speedMs=0` 快速路径零微任务跳跃（同步 `for` 循环，无 `setTimeout`/`Promise.resolve()`/`queueMicrotask`），`useTypingQueue` 在此路径下全队列同步清空：
+- 测试中使用 `await flushPromises()` 的用例：足够（`flushPromises` 清空全部 pending 微任务，包括 N 层 async/await 链）
+- 重试测试中使用 `vi.advanceTimersByTimeAsync` 的用例：断言 SSE 重试逻辑，不断言 `stemDisplay` / `optionDisplays`，与打字机队列无交叉，无需额外处理
 
-- 测试中使用 `await flushPromises()` 的用例：足够（Promise 已同步 resolve）
-- 测试中使用 `await Promise.resolve()` 的用例：同样足够（无异步挂起）
-- 重试测试中使用 `vi.advanceTimersByTimeAsync` 的用例：这些测试断言 SSE 重试逻辑，不断言 `stemDisplay` / `optionDisplays`；`advanceTimersByTimeAsync` 仅推进重试延迟 timer，与打字机队列无交叉，无需额外处理
-
-**结论：** 现有测试无需修改断言逻辑，只需在 `setup.ts` 中加 `vi.mock` 即可。
+**结论：** 现有测试无需修改断言逻辑，只需在 `H5TrialView.spec.ts` 中加局部 `vi.mock` 即可。
 
 ---
 
