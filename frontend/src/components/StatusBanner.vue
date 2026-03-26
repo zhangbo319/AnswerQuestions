@@ -19,6 +19,7 @@ defineProps<{
 <style scoped>
 .status-banner {
   display: flex;
+  flex-direction: column;
   gap: 10px;
   align-items: flex-start;
   padding: 10px 14px;
