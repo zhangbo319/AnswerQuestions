@@ -6,15 +6,13 @@
 
 <style scoped>
 .action-footer {
-  display: grid;
-  gap: 0.75rem;
-}
-
-@media (min-width: 640px) {
-  .action-footer {
-    grid-auto-flow: column;
-    justify-content: stretch;
-    grid-auto-columns: minmax(0, 1fr);
-  }
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #fff;
+  border-top: 1px solid #e2e8f0;
+  border-radius: 0 0 10px 10px;
 }
 </style>
