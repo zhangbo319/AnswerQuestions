@@ -374,7 +374,7 @@ CREATE TABLE IF NOT EXISTS exam_operation_log (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
   session_id BIGINT DEFAULT NULL,
   paper_id BIGINT DEFAULT NULL,
-  operator_id BIGINT NOT NULL,
+  operator_id BIGINT DEFAULT NULL,
   operation_type VARCHAR(64) NOT NULL,
   target_type VARCHAR(64) NOT NULL,
   target_id BIGINT DEFAULT NULL,
