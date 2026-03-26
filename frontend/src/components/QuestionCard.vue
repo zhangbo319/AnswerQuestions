@@ -7,6 +7,7 @@ const props = defineProps<{
   singleValue: string
   multipleValue: string[]
   textValue: string
+  optionDisplays?: string[] // 可选，默认 []；未传时回退到 option.text
 }>()
 
 const emit = defineEmits<{
@@ -39,9 +40,10 @@ function toggleMultiple(value: string, checked: boolean) {
 
     <div v-if="isChoice" class="question-card__options">
       <label
-        v-for="option in question?.options ?? []"
+        v-for="(option, i) in question?.options ?? []"
         :key="option.key"
         class="question-card__option"
+        :class="{ 'is-visible': (props.optionDisplays?.[i] ?? option.text).length > 0 }"
       >
         <input
           v-if="question?.questionType === 'multiple'"
@@ -57,7 +59,9 @@ function toggleMultiple(value: string, checked: boolean) {
           @change="emit('update:singleValue', option.key)"
         />
         <span class="question-card__option-key">{{ option.key }}</span>
-        <span class="question-card__option-text">{{ option.text }}</span>
+        <span class="question-card__option-text">
+          {{ props.optionDisplays?.[i] !== undefined ? props.optionDisplays[i] : option.text }}
+        </span>
       </label>
     </div>
 
@@ -73,11 +77,12 @@ function toggleMultiple(value: string, checked: boolean) {
 
 <style scoped>
 .question-card {
-  border-radius: 1.6rem;
-  background: rgba(17, 24, 39, 0.92);
-  color: #f8fafc;
+  border-radius: 6px;
+  background: #fff;
+  color: #303133;
   padding: 1rem;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);
+  border: 1px solid #ebeef5;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 }
 
 .question-card__header {
@@ -91,8 +96,9 @@ function toggleMultiple(value: string, checked: boolean) {
 .question-card__score {
   font-size: 0.82rem;
   padding: 0.3rem 0.7rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  background: #ecf5ff;
+  color: #409eff;
 }
 
 .question-card__options {
@@ -106,8 +112,17 @@ function toggleMultiple(value: string, checked: boolean) {
   gap: 0.75rem;
   align-items: start;
   padding: 0.9rem 1rem;
-  border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  border: 1px solid #ebeef5;
+  background: #fafafa;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.question-card__option.is-visible {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .question-card__option input {
@@ -116,7 +131,7 @@ function toggleMultiple(value: string, checked: boolean) {
 
 .question-card__option-key {
   font-weight: 700;
-  color: #fb923c;
+  color: #409eff;
 }
 
 .question-card__option-text {
@@ -126,12 +141,13 @@ function toggleMultiple(value: string, checked: boolean) {
 .question-card__textarea {
   width: 100%;
   min-height: 10rem;
-  border: 0;
+  border: 1px solid #dcdfe6;
   resize: vertical;
-  border-radius: 1rem;
+  border-radius: 4px;
   padding: 1rem;
   box-sizing: border-box;
   font: inherit;
-  color: #172033;
+  color: #303133;
+  background: #fff;
 }
 </style>
