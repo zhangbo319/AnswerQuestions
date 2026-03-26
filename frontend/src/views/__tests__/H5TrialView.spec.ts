@@ -129,13 +129,13 @@ describe('H5TrialView', () => {
     await Promise.resolve()
     await Promise.resolve()
 
-    await wrapper.get('input[type="radio"]').setValue(true)
+    await wrapper.get('[role="radio"]').trigger('click')
     await wrapper.get('[data-testid="submit-current-answer"]').trigger('click')
     await Promise.resolve()
     await Promise.resolve()
 
     expect(wrapper.text()).toContain('当前题提交失败，请重试')
-    expect((wrapper.get('input[type="radio"]').element as HTMLInputElement).checked).toBe(true)
+    expect(wrapper.get('[role="radio"]').attributes('aria-checked')).toBe('true')
   })
 
   it('确认下一题失败后应保留反馈并停留在当前题', async () => {
@@ -194,7 +194,7 @@ describe('H5TrialView', () => {
     await Promise.resolve()
     await Promise.resolve()
 
-    await wrapper.get('input[type="radio"]').setValue(true)
+    await wrapper.get('[role="radio"]').trigger('click')
     await wrapper.get('[data-testid="submit-current-answer"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-testid="confirm-next-question"]').trigger('click')
@@ -467,7 +467,7 @@ describe('H5TrialView', () => {
 
     window.dispatchEvent(new Event('offline'))
     await Promise.resolve()
-    await wrapper.get('input[type="radio"]').setValue(true)
+    await wrapper.get('[role="radio"]').trigger('click')
     await wrapper.get('[data-testid="submit-current-answer"]').trigger('click')
     await Promise.resolve()
 

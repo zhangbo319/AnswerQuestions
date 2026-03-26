@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { InteractiveQuestion } from '../types/h5'
+import { questionTypeLabel } from '../utils/questionType'
 
 const props = defineProps<{
   question: InteractiveQuestion | null
   singleValue: string
   multipleValue: string[]
   textValue: string
-  optionDisplays?: string[] // 可选，默认 []；未传时回退到 option.text
 }>()
 
 const emit = defineEmits<{
@@ -34,35 +34,53 @@ function toggleMultiple(value: string, checked: boolean) {
 <template>
   <section class="question-card">
     <header v-if="question" class="question-card__header">
-      <div class="question-card__badge">{{ question.questionType }}</div>
+      <div class="question-card__badge">{{ questionTypeLabel(question.questionType) }}</div>
       <div class="question-card__score">{{ question.score }} 分</div>
     </header>
 
-    <div v-if="isChoice" class="question-card__options">
-      <label
-        v-for="(option, i) in question?.options ?? []"
-        :key="option.key"
-        class="question-card__option"
-        :class="{ 'is-visible': (props.optionDisplays?.[i] ?? option.text).length > 0 }"
-      >
-        <input
-          v-if="question?.questionType === 'multiple'"
-          type="checkbox"
-          :checked="multipleValue.includes(option.key)"
-          @change="toggleMultiple(option.key, ($event.target as HTMLInputElement).checked)"
-        />
-        <input
-          v-else
-          type="radio"
-          name="question-answer"
-          :checked="singleValue === option.key"
-          @change="emit('update:singleValue', option.key)"
-        />
-        <span class="question-card__option-key">{{ option.key }}</span>
-        <span class="question-card__option-text">
-          {{ props.optionDisplays?.[i] !== undefined ? props.optionDisplays[i] : option.text }}
-        </span>
-      </label>
+    <div v-if="isChoice" class="question-card__options" role="group">
+      <!-- 单选题 / 判断题 -->
+      <template v-if="question?.questionType !== 'multiple'">
+        <div
+          v-for="option in question?.options ?? []"
+          :key="option.key"
+          class="question-card__option"
+          :class="{ 'question-card__option--selected': singleValue === option.key }"
+          role="radio"
+          :aria-checked="singleValue === option.key"
+          tabindex="0"
+          @click="emit('update:singleValue', option.key)"
+          @keydown.space.prevent="emit('update:singleValue', option.key)"
+          @keydown.enter.prevent="emit('update:singleValue', option.key)"
+        >
+          <div class="question-card__option-indicator">
+            <div v-if="singleValue === option.key" class="question-card__option-dot" />
+          </div>
+          <span class="question-card__option-key">{{ option.key }}</span>
+          <span class="question-card__option-text">{{ option.text }}</span>
+        </div>
+      </template>
+
+      <!-- 多选题 -->
+      <template v-else>
+        <div
+          v-for="option in question?.options ?? []"
+          :key="option.key"
+          class="question-card__option question-card__option--checkbox"
+          :class="{ 'question-card__option--selected': multipleValue.includes(option.key) }"
+          role="checkbox"
+          :aria-checked="multipleValue.includes(option.key)"
+          tabindex="0"
+          @click="toggleMultiple(option.key, !multipleValue.includes(option.key))"
+          @keydown.space.prevent="toggleMultiple(option.key, !multipleValue.includes(option.key))"
+        >
+          <div class="question-card__option-indicator">
+            <span v-if="multipleValue.includes(option.key)" class="question-card__option-check">✓</span>
+          </div>
+          <span class="question-card__option-key">{{ option.key }}</span>
+          <span class="question-card__option-text">{{ option.text }}</span>
+        </div>
+      </template>
     </div>
 
     <textarea
@@ -107,35 +125,85 @@ function toggleMultiple(value: string, checked: boolean) {
 }
 
 .question-card__option {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  gap: 0.75rem;
-  align-items: start;
-  padding: 0.9rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  user-select: none;
+}
+
+.question-card__option:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.question-card__option--selected {
+  border: 2px solid #2563eb;
+  background: #eff6ff;
+}
+
+/* === Radio 指示器（默认圆形） === */
+.question-card__option-indicator {
+  width: 20px;
+  height: 20px;
+  border: 2px solid #cbd5e1;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.question-card__option--selected .question-card__option-indicator {
+  border-color: #2563eb;
+  background: #2563eb;
+}
+
+.question-card__option-dot {
+  width: 8px;
+  height: 8px;
+  background: #fff;
+  border-radius: 50%;
+}
+
+/* === Checkbox 指示器（方形） === */
+.question-card__option--checkbox .question-card__option-indicator {
   border-radius: 4px;
-  border: 1px solid #ebeef5;
-  background: #fafafa;
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-.question-card__option.is-visible {
-  opacity: 1;
-  transform: translateY(0);
+.question-card__option-check {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1;
 }
 
-.question-card__option input {
-  margin-top: 0.18rem;
-}
-
+/* === 文字 === */
 .question-card__option-key {
   font-weight: 700;
-  color: #409eff;
+  font-size: 13px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.question-card__option--selected .question-card__option-key {
+  color: #1d4ed8;
 }
 
 .question-card__option-text {
-  line-height: 1.6;
+  font-size: 13px;
+  color: #374151;
+  line-height: 1.5;
+}
+
+.question-card__option--selected .question-card__option-text {
+  color: #1d4ed8;
+  font-weight: 500;
 }
 
 .question-card__textarea {
