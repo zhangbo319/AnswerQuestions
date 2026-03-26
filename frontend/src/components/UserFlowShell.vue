@@ -1,16 +1,32 @@
 <script setup lang="ts">
-defineProps<{
+import { computed } from 'vue'
+
+const props = defineProps<{
   eyebrow: string
   title: string
   subtitle?: string
   timerText?: string
   identityTitle?: string
   identitySubtitle?: string
+  questionNo?: number
+  totalQuestionCount?: number
 }>()
+
+const progressPercent = computed(() =>
+  props.totalQuestionCount && props.totalQuestionCount > 0
+    ? Math.min(100, Math.round(((props.questionNo ?? 0) / props.totalQuestionCount) * 100))
+    : 0
+)
 </script>
 
 <template>
   <main class="user-flow-shell">
+    <div class="user-flow-shell__progress-track" aria-hidden="true">
+      <div
+        class="user-flow-shell__progress-bar"
+        :style="{ width: progressPercent + '%' }"
+      />
+    </div>
     <section class="user-flow-shell__hero">
       <div class="user-flow-shell__hero-main">
         <p class="user-flow-shell__eyebrow">{{ eyebrow }}</p>
@@ -107,6 +123,18 @@ defineProps<{
 .user-flow-shell__content {
   display: grid;
   gap: 1rem;
+}
+
+.user-flow-shell__progress-track {
+  height: 3px;
+  background: #e2e8f0;
+  margin: -1.25rem -1.25rem 0;  /* 抵消父级 padding，使进度条撑满卡片宽度 */
+}
+
+.user-flow-shell__progress-bar {
+  height: 3px;
+  background: linear-gradient(90deg, #2563eb, #7c3aed);
+  transition: width 0.3s ease;
 }
 
 @media (max-width: 640px) {
