@@ -30,7 +30,7 @@
 
 ### 2.1 CSS Token 系统（`base.css`）
 
-在 `:root` 中引入以下变量。现有 `base.css` 中所有硬编码色值（包括带 `!important` 的规则）均**替换**为变量引用，不是叠加：即将原有 `!important` 规则改写为使用变量的等价规则，保留必要的 `!important`。不存在新旧规则并存的情况。
+在 `:root` 中引入以下变量。现有 `base.css` 中所有硬编码色值（包括带 `!important` 的规则）均**就地替换**为变量引用，不是叠加——即在原有规则内把色值字面量改为 `var(--xxx)`，选择器名称（`.ruoyi-sidebar`、`.ruoyi-menu-item`、`.ruoyi-topbar`、`.ruoyi-tabbar`、`[class*='admin-']` 等）**保持不变**。不存在新旧规则并存的情况。
 
 ```css
 :root {
@@ -142,10 +142,11 @@
 
 现有标记结构：`.admin-pagination` 包含 `.admin-pagination__meta`（统计文字）和 `.admin-pagination__actions`（按钮区）。按钮区包含 `<button>上一页</button>`、`<span>第 N / M 页</span>`、`<button>下一页</button>` 以及 `<select>` 每页条数。
 
-改动：
-- 上一页 / 下一页按钮：`border-radius: var(--radius-sm)`，尺寸 `32px × 32px`，hover 边框色 `var(--primary)`
-- 当前页数 `<span>`：`color: var(--primary); font-weight: 600`
-- `<select>`：`border: 1px solid var(--border)`，`border-radius: var(--radius-sm)`，focus 时 border 变 `var(--primary)`
+`AdminPagination.vue` 使用 `<style scoped>`，硬编码色值在 scoped 块内。改动方式：**直接修改该组件的 `<style scoped>` 块**，将其中的硬编码色值替换为 CSS 变量引用，不依赖全局 CSS 覆盖：
+
+- 上一页 / 下一页按钮 scoped 样式：`border-radius: var(--radius-sm)`，尺寸 `32px × 32px`，hover 边框色 `var(--primary)`
+- 当前页数 `<span>` scoped 样式：`color: var(--primary); font-weight: 600`
+- `<select>` scoped 样式：`border: 1px solid var(--border)`，`border-radius: var(--radius-sm)`，focus 时 border 变 `var(--primary)`
 
 ---
 
@@ -177,7 +178,7 @@ function useTypewriter(speedMs = 25): TypewriterHandle
 **实现要点：**
 - 内部用 `setTimeout` 链驱动，每次 `onChar(char)` 后等待 `speedMs` ms 再处理下一个字符
 - `cancel()` 设置内部取消 flag；下一个 setTimeout 回调检查 flag 后停止，`Promise` 静默 resolve
-- **`speedMs === 0` 快速路径：** 同步逐字调用 `onChar`（即 `for` 循环），然后调用 `onDone`，立即 resolve Promise。`cancel()` 在 `speedMs === 0` 时是无操作（writing is already synchronously complete）
+- **`speedMs === 0` 快速路径：** 用同步 `for` 循环逐字调用 `onChar`，调用 `onDone`，然后 `return`（**不经过任何 `setTimeout`、`Promise.resolve()` 或 `queueMicrotask`，零微任务跳跃**）。`type()` 返回的 Promise 在此路径下同步 resolve。`cancel()` 在 `speedMs === 0` 时是无操作（打字已同步完成）
 
 ### 3.3 `useTypingQueue.ts` — 最终接口
 
@@ -312,6 +313,8 @@ onBeforeUnmount(() => {
 })
 ```
 
+**`question.value.stem` 的处理：** 现有代码在 `question_chunk` 回调中持续执行 `question.value.stem = streamState.questionText`，这条赋值**保留不动**（QuestionCard 的 badge 和 score header 依赖 `question` prop，需要 question 对象存在）。`stemDisplay` 仅用于 TypewriterPanel 的显示层，两者并行无冲突。
+
 **`QuestionCard` 改动（prop 为可选，默认 `[]`）：**
 
 ```ts
@@ -345,7 +348,7 @@ export const TYPEWRITER_TEST_SPEED     = 0    // 测试环境：同步写入，�
 | 文件 | 改动类型 |
 |---|---|
 | `frontend/src/styles/base.css` | 重写：引入 CSS 变量，替换所有硬编码色值（含 !important），升级按钮/卡片全局样式 |
-| `frontend/src/App.vue` | 升级侧边栏（颜色/图标/激活态）、topbar（高度/用户区）、标签栏，`onBeforeUnmount` 加 `queue.flush()` |
+| `frontend/src/App.vue` | 升级侧边栏（颜色/图标/激活态）、topbar（高度/用户区）、标签栏 |
 | `frontend/src/components/AdminPagination.vue` | 按钮和 select 样式升级为 CSS 变量 |
 | `frontend/src/composables/useTypewriter.ts` | 新增 |
 | `frontend/src/composables/useTypingQueue.ts` | 新增 |
@@ -388,7 +391,13 @@ vi.mock('@/constants/typewriter', () => ({
 
 `useTypingQueue` 在 `speedMs === 0` 时每个任务同步完成后立即取下一个，全队列同步清空。
 
-测试用例中现有的 `await flushPromises()`（来自 `@vue/test-utils`）调用已足够等待队列完成，因为所有 Promise 已同步 resolve。对于现有使用 `await Promise.resolve()` 的测试，`speedMs=0` 同步路径下也同样足够。无需修改现有测试断言逻辑，只需确保 mock 在 setup 中生效。
+由于 `speedMs=0` 快速路径零微任务跳跃（同步 `for` 循环，无 `setTimeout`/`Promise.resolve()`/`queueMicrotask`），`useTypingQueue` 在此路径下全队列同步清空：
+
+- 测试中使用 `await flushPromises()` 的用例：足够（Promise 已同步 resolve）
+- 测试中使用 `await Promise.resolve()` 的用例：同样足够（无异步挂起）
+- 重试测试中使用 `vi.advanceTimersByTimeAsync` 的用例：这些测试断言 SSE 重试逻辑，不断言 `stemDisplay` / `optionDisplays`；`advanceTimersByTimeAsync` 仅推进重试延迟 timer，与打字机队列无交叉，无需额外处理
+
+**结论：** 现有测试无需修改断言逻辑，只需在 `setup.ts` 中加 `vi.mock` 即可。
 
 ---
 
