@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: answer-questions
+  datasource:
+    url: jdbc:mysql://localhost:3306/answer_questions?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: zhangbo
+    password: zhangbo
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+
+feishu:
+  auth:
+    base-url: https://accounts.feishu.cn/open-apis/authen/v1/index
+    app-id: cli_default
+    app-secret: secret_default
+    token-url: https://open.feishu.cn/open-apis/authen/v2/oauth/token
+    user-info-url: https://open.feishu.cn/open-apis/authen/v1/user_info
+
+admin:
+  auth:
+    jwt-secret: answer-questions-admin-jwt-secret-default-2026
+    token-expire-minutes: 120
+    init-admin-username: admin
+    init-admin-password: Admin@123456
+    init-admin-nickname: 超级管理员
