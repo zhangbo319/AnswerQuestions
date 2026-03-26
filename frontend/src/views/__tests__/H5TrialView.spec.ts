@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { defineComponent } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +11,14 @@ vi.mock('../../api/h5', () => ({
   streamCurrentQuestion,
   submitCurrentAnswer,
   confirmNext,
+}))
+
+vi.mock('../../constants/typewriter', () => ({
+  TYPEWRITER_STEM_SPEED: 0,
+  TYPEWRITER_OPTION_SPEED: 0,
+  TYPEWRITER_ANSWER_SPEED: 0,
+  TYPEWRITER_ANALYSIS_SPEED: 0,
+  TYPEWRITER_TEST_SPEED: 0,
 }))
 
 describe('H5TrialView', () => {
@@ -188,11 +196,9 @@ describe('H5TrialView', () => {
 
     await wrapper.get('input[type="radio"]').setValue(true)
     await wrapper.get('[data-testid="submit-current-answer"]').trigger('click')
-    await Promise.resolve()
-    await Promise.resolve()
+    await flushPromises()
     await wrapper.get('[data-testid="confirm-next-question"]').trigger('click')
-    await Promise.resolve()
-    await Promise.resolve()
+    await flushPromises()
 
     expect(wrapper.text()).toContain('进入下一题失败，请重试')
     expect(wrapper.text()).toContain('解析内容')
@@ -469,8 +475,7 @@ describe('H5TrialView', () => {
     expect(submitCurrentAnswer).not.toHaveBeenCalled()
 
     window.dispatchEvent(new Event('online'))
-    await Promise.resolve()
-    await Promise.resolve()
+    await flushPromises()
 
     expect(submitCurrentAnswer).toHaveBeenCalledTimes(1)
     expect(wrapper.text()).toContain('恢复后自动提交成功')

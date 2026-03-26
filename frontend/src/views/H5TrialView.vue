@@ -2,11 +2,19 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ActionFooter from '../components/ActionFooter.vue'
+import AdminAsideCard from '../components/AdminAsideCard.vue'
 import FeedbackPanel from '../components/FeedbackPanel.vue'
 import QuestionCard from '../components/QuestionCard.vue'
 import StatusBanner from '../components/StatusBanner.vue'
-import StreamPanel from '../components/StreamPanel.vue'
+import TypewriterPanel from '../components/TypewriterPanel.vue'
 import UserFlowShell from '../components/UserFlowShell.vue'
+import { useTypingQueue } from '../composables/useTypingQueue'
+import {
+  TYPEWRITER_STEM_SPEED,
+  TYPEWRITER_OPTION_SPEED,
+  TYPEWRITER_ANSWER_SPEED,
+  TYPEWRITER_ANALYSIS_SPEED,
+} from '../constants/typewriter'
 import { confirmNext, streamCurrentQuestion, submitCurrentAnswer } from '../api/h5'
 import type {
   AnswerMeta,
@@ -53,6 +61,15 @@ const streamState = reactive({
   answerText: '',
   analysisText: '',
 })
+
+const stemDisplay = ref('')
+const optionDisplays = ref<string[]>([])
+const optionDone = ref<boolean[]>([])
+const answerDisplay = ref('')
+const analysisDisplay = ref('')
+const cursorDone = reactive({ stem: false, answer: false, analysis: false })
+
+const queue = useTypingQueue()
 
 const canSubmit = computed(() => {
   if (!question.value || submitting.value || !!feedback.value || countdown.value === 0) {
@@ -113,6 +130,13 @@ function stopCountdown() {
 }
 
 function applyQuestionMeta(data: QuestionMeta) {
+  queue.flush()
+  stemDisplay.value = ''
+  optionDisplays.value = []
+  optionDone.value = []
+  cursorDone.stem = false
+  cursorDone.answer = false
+  cursorDone.analysis = false
   question.value = {
     sheetId: data.sheetId,
     paperQuestionId: data.paperQuestionId,
@@ -210,6 +234,31 @@ async function loadQuestion() {
         recoveryMessage.value = '题目流已自动恢复，你可以继续当前题作答。'
       }
       retryAfterReconnect.value = false
+      // 题目流完成，入队打字机任务
+      queue.enqueue({
+        text: streamState.questionText,
+        speedMs: TYPEWRITER_STEM_SPEED,
+        onChar: (c) => {
+          stemDisplay.value += c
+        },
+        onDone: () => {
+          cursorDone.stem = true
+        },
+      })
+      question.value?.options.forEach((opt, i) => {
+        optionDisplays.value.push('')
+        optionDone.value.push(false)
+        queue.enqueue({
+          text: opt.key + '  ' + opt.text,
+          speedMs: TYPEWRITER_OPTION_SPEED,
+          onChar: (c) => {
+            optionDisplays.value[i] += c
+          },
+          onDone: () => {
+            optionDone.value[i] = true
+          },
+        })
+      })
       loadingQuestion.value = false
       return
     } catch (error) {
@@ -335,6 +384,31 @@ async function handleSubmit() {
       },
     )
     feedback.value = nextFeedback
+    // 提交反馈完成，入队答案和解析打字机任务
+    answerDisplay.value = ''
+    analysisDisplay.value = ''
+    cursorDone.answer = false
+    cursorDone.analysis = false
+    queue.enqueue({
+      text: streamState.answerText,
+      speedMs: TYPEWRITER_ANSWER_SPEED,
+      onChar: (c) => {
+        answerDisplay.value += c
+      },
+      onDone: () => {
+        cursorDone.answer = true
+      },
+    })
+    queue.enqueue({
+      text: streamState.analysisText,
+      speedMs: TYPEWRITER_ANALYSIS_SPEED,
+      onChar: (c) => {
+        analysisDisplay.value += c
+      },
+      onDone: () => {
+        cursorDone.analysis = true
+      },
+    })
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '提交答案失败'
   } finally {
@@ -395,6 +469,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  queue.flush()
   stopCountdown()
   window.removeEventListener('offline', handleOffline)
   window.removeEventListener('online', handleOnline)
@@ -410,149 +485,211 @@ onBeforeUnmount(() => {
     :identity-title="entryCache?.mobile || '未记录手机号'"
     identity-subtitle="H5 手填入口"
   >
-    <StatusBanner
-      v-if="networkMessage"
-      tone="warning"
-      title="网络波动"
-      :message="networkMessage"
-    />
+    <section class="trial-view__layout">
+      <div class="trial-view__main">
+        <StatusBanner
+          v-if="networkMessage"
+          tone="warning"
+          title="网络波动"
+          :message="networkMessage"
+        />
 
-    <StatusBanner
-      v-if="streamStatusMessage"
-      :tone="streamStatus === 'failed' ? 'error' : 'info'"
-      title="流式状态"
-      :message="streamStatusMessage"
-    />
+        <StatusBanner
+          v-if="streamStatusMessage"
+          :tone="streamStatus === 'failed' ? 'error' : 'info'"
+          title="流式状态"
+          :message="streamStatusMessage"
+        />
 
-    <StatusBanner
-      v-if="countdown === 0"
-      tone="warning"
-      title="作答超时"
-      message="当前场次已超时，系统正在为你结束本次作答。"
-    />
+        <StatusBanner
+          v-if="countdown === 0"
+          tone="warning"
+          title="作答超时"
+          message="当前场次已超时，系统正在为你结束本次作答。"
+        />
 
-    <StatusBanner
-      v-if="errorMessage"
-      tone="error"
-      title="操作失败"
-      :message="errorMessage"
-    />
-    <StatusBanner
-      v-if="recoveryMessage"
-      tone="success"
-      title="已自动恢复"
-      :message="recoveryMessage"
-    />
+        <StatusBanner
+          v-if="errorMessage"
+          tone="error"
+          title="操作失败"
+          :message="errorMessage"
+        />
+        <StatusBanner
+          v-if="recoveryMessage"
+          tone="success"
+          title="已自动恢复"
+          :message="recoveryMessage"
+        />
 
-    <StreamPanel
-      title="题目正在输出"
-      :content="streamState.questionText"
-      hint="题目与选项会随着后端 SSE 事件逐段展开。"
-      tone="question"
-    />
+        <TypewriterPanel label="题目" :text="stemDisplay" tone="question" :done="cursorDone.stem" />
 
-    <QuestionCard
-      :question="question"
-      :single-value="singleValue"
-      :multiple-value="multipleValue"
-      :text-value="textValue"
-      @update:single-value="singleValue = $event"
-      @update:multiple-value="multipleValue = $event"
-      @update:text-value="textValue = $event"
-    />
+        <QuestionCard
+          :question="question"
+          :single-value="singleValue"
+          :multiple-value="multipleValue"
+          :text-value="textValue"
+          :option-displays="optionDisplays"
+          @update:single-value="singleValue = $event"
+          @update:multiple-value="multipleValue = $event"
+          @update:text-value="textValue = $event"
+        />
 
-    <ActionFooter>
-      <button
-        data-testid="submit-current-answer"
-        class="trial-view__primary"
-        :disabled="!canSubmit"
-        @click="handleSubmit"
-      >
-        {{ submitting ? '正在提交...' : '提交本题' }}
-      </button>
-      <button
-        data-testid="confirm-next-question"
-        class="trial-view__secondary"
-        :disabled="!feedback || movingNext"
-        @click="handleNext"
-      >
-        {{ movingNext ? '切换中...' : '确认进入下一题' }}
-      </button>
-      <button class="trial-view__ghost" type="button" @click="backToEntry(false)">
-        返回入口
-      </button>
-      <button
-        v-if="streamStatus === 'failed'"
-        data-testid="retry-question-stream"
-        class="trial-view__ghost"
-        type="button"
-        @click="handleRetryQuestionStream"
-      >
-        重试当前题
-      </button>
-    </ActionFooter>
+        <ActionFooter>
+          <button
+            data-testid="submit-current-answer"
+            class="trial-view__primary"
+            :disabled="!canSubmit"
+            @click="handleSubmit"
+          >
+            {{ submitting ? '正在提交...' : '提交本题' }}
+          </button>
+          <button
+            data-testid="confirm-next-question"
+            class="trial-view__secondary"
+            :disabled="!feedback || movingNext"
+            @click="handleNext"
+          >
+            {{ movingNext ? '切换中...' : '确认进入下一题' }}
+          </button>
+          <button class="trial-view__ghost" type="button" @click="backToEntry(false)">
+            返回入口
+          </button>
+          <button
+            v-if="streamStatus === 'failed'"
+            data-testid="retry-question-stream"
+            class="trial-view__ghost"
+            type="button"
+            @click="handleRetryQuestionStream"
+          >
+            重试当前题
+          </button>
+        </ActionFooter>
 
-    <StreamPanel
-      title="答案正在输出"
-      :content="streamState.answerText || '提交后将逐段展示正确答案'"
-      tone="answer"
-    />
-    <StreamPanel
-      title="解析正在输出"
-      :content="streamState.analysisText || '提交后将逐段展示解析'"
-      tone="answer"
-    />
+        <TypewriterPanel label="正确答案" :text="answerDisplay" tone="answer" :done="cursorDone.answer" />
+        <TypewriterPanel label="解析" :text="analysisDisplay" tone="answer" :done="cursorDone.analysis" />
 
-    <FeedbackPanel :feedback="feedback" />
+        <FeedbackPanel :feedback="feedback" />
 
-    <StatusBanner
-      v-if="loadingQuestion"
-      tone="info"
-      title="正在建立题目流"
-      message="请稍候，系统正在同步当前题的题干、选项和倒计时。"
-    />
+        <StatusBanner
+          v-if="loadingQuestion"
+          tone="info"
+          title="正在建立题目流"
+          message="请稍候，系统正在同步当前题的题干、选项和倒计时。"
+        />
 
-    <ActionFooter v-if="feedback">
-      <button class="trial-view__secondary" type="button" @click="redirectToResult">
-        查看当前结果
-      </button>
-      <button class="trial-view__ghost" type="button" @click="backToEntry(true)">
-        退出并重新开始
-      </button>
-    </ActionFooter>
+        <ActionFooter v-if="feedback">
+          <button class="trial-view__secondary" type="button" @click="redirectToResult">
+            查看当前结果
+          </button>
+          <button class="trial-view__ghost" type="button" @click="backToEntry(true)">
+            退出并重新开始
+          </button>
+        </ActionFooter>
+      </div>
+
+      <aside class="trial-view__aside">
+        <AdminAsideCard
+          title="试答说明"
+          description="当前页面会按题逐步输出内容，你确认当前题后才会进入下一题。"
+          :items="[
+            '支持单选、多选、判断、填空和问答题。',
+            '网络恢复后会自动继续当前题同步。',
+            '提交后会即时显示正确答案、解析和本题得分。'
+          ]"
+        />
+        <AdminAsideCard title="当前摘要">
+          <dl class="trial-view__aside-metrics">
+            <div>
+              <dt>当前题号</dt>
+              <dd>{{ question ? `${question.questionNo}/${question.totalQuestionCount}` : '待加载' }}</dd>
+            </div>
+            <div>
+              <dt>题型</dt>
+              <dd>{{ question?.questionType || '待加载' }}</dd>
+            </div>
+            <div>
+              <dt>反馈状态</dt>
+              <dd>{{ feedback ? '已生成反馈' : '待提交本题' }}</dd>
+            </div>
+          </dl>
+        </AdminAsideCard>
+      </aside>
+    </section>
   </UserFlowShell>
 </template>
 
 <style scoped>
+.trial-view__layout {
+  width: min(100%, 72rem);
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(16rem, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.trial-view__main,
+.trial-view__aside {
+  display: grid;
+  gap: 1rem;
+}
+
+.trial-view__aside-metrics {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.trial-view__aside-metrics div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.trial-view__aside-metrics dt {
+  color: #909399;
+}
+
+.trial-view__aside-metrics dd {
+  margin: 0;
+  color: #303133;
+  font-weight: 600;
+}
+
 .trial-view__primary,
 .trial-view__secondary,
 .trial-view__ghost {
-  border-radius: 999px;
-  padding: 0.95rem 1rem;
+  border-radius: 4px;
+  padding: 0.85rem 1rem;
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .trial-view__primary {
-  border: 0;
-  color: #fff7ed;
-  background: linear-gradient(135deg, #ea580c, #f43f5e);
+  border: 1px solid #409eff;
+  color: #fff;
+  background: #409eff;
 }
 
 .trial-view__secondary {
-  border: 0;
-  color: #172033;
-  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #dcdfe6;
+  color: #606266;
+  background: #fff;
 }
 
 .trial-view__ghost {
-  border: 1px solid rgba(148, 163, 184, 0.26);
-  color: #172033;
-  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid #dcdfe6;
+  color: #606266;
+  background: #fff;
 }
 
 .trial-view__primary:disabled,
 .trial-view__secondary:disabled {
   opacity: 0.55;
+}
+
+@media (max-width: 960px) {
+  .trial-view__layout {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
