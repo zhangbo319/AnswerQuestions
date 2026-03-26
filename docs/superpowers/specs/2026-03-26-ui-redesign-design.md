@@ -399,7 +399,7 @@ const progressPercent = computed(() =>
 ### 调用方更新
 
 7 个调用 `UserFlowShell` 的 View 文件需传入新 props（现有 props 不变，只新增）：
-- `ExamAnswerView.vue`：传 `:question-no="currentQuestionIndex + 1"` `:total-question-count="questions.length"`
+- `ExamAnswerView.vue`：传 `:question-no="currentIndex + 1"` `:total-question-count="examData?.questions?.length ?? 0"`
 - `H5TrialView.vue`：同理
 - 其余 5 个（`H5EntryView`、`H5ResultView`、`ExamGateView`、`FeishuEntryView`、`ExamResultView`）：无分题进度场景，无需传新 props（不传则进度条宽度为 0 不显示）
 
