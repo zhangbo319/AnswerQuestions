@@ -150,14 +150,9 @@ body {
   justify-content: space-between;
   padding: 10px 14px 8px;
   border: none;
-  background: var(--sidebar-bg);
+  background: transparent;
   color: var(--sidebar-group-label);
   cursor: pointer;
-}
-
-.ruoyi-menu-group__toggle:hover {
-  background: var(--sidebar-hover-bg);
-  color: var(--sidebar-text-hover);
 }
 
 .ruoyi-menu-group__label {
