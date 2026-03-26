@@ -401,6 +401,8 @@ onBeforeUnmount(() => {
     :timer-text="`剩余 ${countdownText}`"
     :identity-title="`sheetId ${examData?.sheetId || sheetId || '-'}`"
     :identity-subtitle="`${examData?.questions.length || 0} 题`"
+    :question-no="currentIndex + 1"
+    :total-question-count="examData?.questions?.length ?? 0"
   >
     <section class="exam-answer__layout">
       <div class="exam-answer__main">
@@ -473,18 +475,18 @@ onBeforeUnmount(() => {
         />
 
         <ActionFooter>
-          <button data-testid="save-answer" class="exam-answer__secondary" :disabled="saving" @click="handleSave">
+          <button data-testid="save-answer" class="exam-answer__secondary action-skip-btn" :disabled="saving" @click="handleSave">
             {{ saving ? '暂存中...' : '暂存答案' }}
           </button>
           <button
             data-testid="submit-exam"
-            class="exam-answer__primary"
+            class="exam-answer__primary action-next-btn"
             :disabled="submitting || countdownSeconds === 0 || !examData"
             @click="handleSubmit"
           >
             {{ submitting ? '交卷中...' : '提交答卷' }}
           </button>
-          <button class="exam-answer__ghost" type="button" @click="router.push({ name: 'exam-gate', query: { sessionCode } })">
+          <button class="exam-answer__ghost action-skip-btn" type="button" @click="router.push({ name: 'exam-gate', query: { sessionCode } })">
             返回准入页
           </button>
         </ActionFooter>

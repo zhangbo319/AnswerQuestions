@@ -11,10 +11,10 @@ import UserFlowShell from '../components/UserFlowShell.vue'
 import { useTypingQueue } from '../composables/useTypingQueue'
 import {
   TYPEWRITER_STEM_SPEED,
-  TYPEWRITER_OPTION_SPEED,
   TYPEWRITER_ANSWER_SPEED,
   TYPEWRITER_ANALYSIS_SPEED,
 } from '../constants/typewriter'
+import { questionTypeLabel } from '../utils/questionType'
 import { confirmNext, streamCurrentQuestion, submitCurrentAnswer } from '../api/h5'
 import type {
   AnswerMeta,
@@ -63,7 +63,6 @@ const streamState = reactive({
 })
 
 const stemDisplay = ref('')
-const optionDisplays = ref<string[]>([])
 const answerDisplay = ref('')
 const analysisDisplay = ref('')
 const cursorDone = reactive({ stem: false, answer: false, analysis: false })
@@ -131,7 +130,6 @@ function stopCountdown() {
 function applyQuestionMeta(data: QuestionMeta) {
   queue.flush()
   stemDisplay.value = ''
-  optionDisplays.value = []
   cursorDone.stem = false
   cursorDone.answer = false
   cursorDone.analysis = false
@@ -242,16 +240,6 @@ async function loadQuestion() {
         onDone: () => {
           cursorDone.stem = true
         },
-      })
-      question.value?.options.forEach((opt, i) => {
-        optionDisplays.value.push('')
-        queue.enqueue({
-          text: opt.key + '  ' + opt.text,
-          speedMs: TYPEWRITER_OPTION_SPEED,
-          onChar: (c) => {
-            optionDisplays.value[i] += c
-          },
-        })
       })
       loadingQuestion.value = false
       return
@@ -474,10 +462,12 @@ onBeforeUnmount(() => {
   <UserFlowShell
     eyebrow="SSE 逐题试答"
     :title="entryCache?.name || '匿名答题者'"
-    :subtitle="question ? `第 ${question.questionNo} / ${question.totalQuestionCount} 题 · ${question.questionType}` : '正在准备当前题目'"
+    :subtitle="question ? `第 ${question.questionNo} / ${question.totalQuestionCount} 题 · ${questionTypeLabel(question.questionType)}` : '正在准备当前题目'"
     :timer-text="`剩余 ${countdownText}`"
     :identity-title="entryCache?.mobile || '未记录手机号'"
     identity-subtitle="H5 手填入口"
+    :question-no="question?.questionNo"
+    :total-question-count="question?.totalQuestionCount"
   >
     <section class="trial-view__layout">
       <div class="trial-view__main">
@@ -522,7 +512,6 @@ onBeforeUnmount(() => {
           :single-value="singleValue"
           :multiple-value="multipleValue"
           :text-value="textValue"
-          :option-displays="optionDisplays"
           @update:single-value="singleValue = $event"
           @update:multiple-value="multipleValue = $event"
           @update:text-value="textValue = $event"
@@ -531,7 +520,7 @@ onBeforeUnmount(() => {
         <ActionFooter>
           <button
             data-testid="submit-current-answer"
-            class="trial-view__primary"
+            class="trial-view__primary action-next-btn"
             :disabled="!canSubmit"
             @click="handleSubmit"
           >
@@ -539,19 +528,19 @@ onBeforeUnmount(() => {
           </button>
           <button
             data-testid="confirm-next-question"
-            class="trial-view__secondary"
+            class="trial-view__secondary action-next-btn"
             :disabled="!feedback || movingNext"
             @click="handleNext"
           >
             {{ movingNext ? '切换中...' : '确认进入下一题' }}
           </button>
-          <button class="trial-view__ghost" type="button" @click="backToEntry(false)">
+          <button class="trial-view__ghost action-skip-btn" type="button" @click="backToEntry(false)">
             返回入口
           </button>
           <button
             v-if="streamStatus === 'failed'"
             data-testid="retry-question-stream"
-            class="trial-view__ghost"
+            class="trial-view__ghost action-skip-btn"
             type="button"
             @click="handleRetryQuestionStream"
           >
@@ -572,10 +561,10 @@ onBeforeUnmount(() => {
         />
 
         <ActionFooter v-if="feedback">
-          <button class="trial-view__secondary" type="button" @click="redirectToResult">
+          <button class="trial-view__secondary action-next-btn" type="button" @click="redirectToResult">
             查看当前结果
           </button>
-          <button class="trial-view__ghost" type="button" @click="backToEntry(true)">
+          <button class="trial-view__ghost action-skip-btn" type="button" @click="backToEntry(true)">
             退出并重新开始
           </button>
         </ActionFooter>
@@ -599,7 +588,7 @@ onBeforeUnmount(() => {
             </div>
             <div>
               <dt>题型</dt>
-              <dd>{{ question?.questionType || '待加载' }}</dd>
+              <dd>{{ question ? questionTypeLabel(question.questionType) : '待加载' }}</dd>
             </div>
             <div>
               <dt>反馈状态</dt>
