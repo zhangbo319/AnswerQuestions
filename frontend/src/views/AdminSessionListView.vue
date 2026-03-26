@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { listAdminSessions } from '../api/adminSession'
 import type { AdminSessionListItem } from '../types/adminSession'
 import AdminPagination from '../components/AdminPagination.vue'
+import AdminStatusBadge from '../components/AdminStatusBadge.vue'
 
 const router = useRouter()
 const loading = ref(false)
@@ -50,6 +51,13 @@ function updatePageSize(pageSize: number) {
   query.pageSize = pageSize
   query.pageNo = 1
   loadSessions()
+}
+
+function sessionStatusToBadge(status: string): 'draft' | 'published' | 'active' | 'closed' {
+  if (status === 'running') return 'active'
+  if (status === 'draft') return 'draft'
+  if (status === 'published') return 'published'
+  return 'closed'
 }
 
 async function goDetail(sessionId: number) {
@@ -142,7 +150,7 @@ onMounted(loadSessions)
           </div>
           <div>
             <span>状态</span>
-            <strong>{{ item.status === 'draft' ? '草稿' : item.status === 'published' ? '已发布' : item.status === 'running' ? '进行中' : item.status === 'closed' ? '已关闭' : item.status }}</strong>
+            <AdminStatusBadge :status="sessionStatusToBadge(item.status)" />
           </div>
           <div>
             <span>手动关闭</span>

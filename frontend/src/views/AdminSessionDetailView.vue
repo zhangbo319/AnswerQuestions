@@ -222,6 +222,7 @@ onMounted(loadDetail)
       <button
         v-if="canPublishSession"
         data-testid="publish-check-session"
+        data-secondary="true"
         type="button"
         class="admin-session-detail__action-button"
         @click="runPublishCheck"
@@ -231,6 +232,7 @@ onMounted(loadDetail)
       <button
         v-if="canPublishSession"
         data-testid="publish-session"
+        data-primary="true"
         type="button"
         class="admin-session-detail__action-button admin-session-detail__action-button--primary"
         @click="publishSession"
@@ -240,6 +242,7 @@ onMounted(loadDetail)
       <button
         v-if="canCloseSession"
         data-testid="close-session"
+        data-ghost="true"
         type="button"
         class="admin-session-detail__action-button"
         @click="closeSession"

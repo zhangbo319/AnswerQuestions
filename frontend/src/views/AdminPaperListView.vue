@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { listAdminPapers } from '../api/adminPaper'
 import type { PaperListItem } from '../types/adminPaper'
 import AdminPagination from '../components/AdminPagination.vue'
+import AdminStatusBadge from '../components/AdminStatusBadge.vue'
 
 const router = useRouter()
 const loading = ref(false)
@@ -139,7 +140,11 @@ onMounted(loadPapers)
           <div><span>总分</span><strong>{{ item.totalScore }}</strong></div>
           <div><span>及格分</span><strong>{{ item.passScore }}</strong></div>
           <div><span>版本</span><strong>{{ item.versionNo }}</strong></div>
-          <div><span>状态</span><strong>{{ item.publishStatus === 'draft' ? '草稿' : item.publishStatus === 'published' ? '已发布' : '已停用' }}</strong></div>
+          <div><span>状态</span>
+            <AdminStatusBadge
+              :status="item.publishStatus === 'draft' ? 'draft' : item.publishStatus === 'published' ? 'published' : 'closed'"
+            />
+          </div>
         </article>
         <AdminPagination
           :total="total"

@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { getQuestionStats, getReportSummary, getSubjectiveQuestionStats } from '../api/adminReport'
 import type { ReportQuestionStat, ReportSubjectiveStat, ReportSummary } from '../types/adminReport'
 import { hasAdminPerm } from '../utils/adminAuth'
+import { questionTypeLabel } from '../utils/questionType'
 import AdminAsideCard from '../components/AdminAsideCard.vue'
 import AdminEmptyState from '../components/AdminEmptyState.vue'
 import AdminPagination from '../components/AdminPagination.vue'
@@ -170,7 +171,7 @@ onMounted(loadReport)
         >
           <div class="admin-page__list-main">
             <strong>Q{{ item.paperQuestionId }}</strong>
-            <p>{{ item.questionType }}</p>
+            <p>{{ questionTypeLabel(item.questionType) }}</p>
           </div>
           <div><span>正确率</span><strong>{{ item.correctRate }}</strong></div>
           <div><span>错误率</span><strong>{{ item.wrongRate }}</strong></div>
@@ -206,7 +207,7 @@ onMounted(loadReport)
         >
           <div class="admin-page__list-main">
             <strong>Q{{ item.paperQuestionId }}</strong>
-            <p>{{ item.questionType }}</p>
+            <p>{{ questionTypeLabel(item.questionType) }}</p>
           </div>
           <div><span>已评分</span><strong>{{ item.reviewedCount }}</strong></div>
           <div><span>待评分</span><strong>{{ item.pendingCount }}</strong></div>

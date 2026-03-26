@@ -23,6 +23,7 @@ import type {
 } from '../types/adminPaper'
 import type { QuestionBankListItem, QuestionBankQuestionItem } from '../types/adminQuestionBank'
 import { hasAdminPerm } from '../utils/adminAuth'
+import { questionTypeLabel } from '../utils/questionType'
 import AdminPagination from '../components/AdminPagination.vue'
 
 type EditableQuestion = Omit<PaperQuestionItem, 'id' | 'options'> & {
@@ -319,8 +320,15 @@ function toggleBankQuestion(questionId: number, checked: boolean) {
   selectedBankQuestionIds.value = selectedBankQuestionIds.value.filter((id) => id !== questionId)
 }
 
-function syncRuleSourceBank(rule: EditableRule, bankId: string | number) {
+async function syncRuleSourceBank(rule: EditableRule, bankId: string | number) {
   rule.sourceBankId = Number(bankId)
+  if (!rule.sourceBankId) return
+  try {
+    const result = await listAdminQuestionBankQuestions({ bankId: rule.sourceBankId, pageNo: 1, pageSize: 1 })
+    rule.questionCount = result.total
+  } catch {
+    // 题量联动失败时不强制阻断，用户可手动修改
+  }
 }
 
 function importSelectedBankQuestions() {
@@ -522,13 +530,13 @@ watch(() => [bankQuestionQuery.pageNo, bankQuestionQuery.pageSize], () => {
         >
           编辑试卷
         </router-link>
-        <button v-if="canPublishPaper()" data-testid="paper-publish-check" type="button" class="admin-paper-detail__button" @click="runPublishCheck">
+        <button v-if="canPublishPaper()" data-testid="paper-publish-check" data-secondary="true" type="button" class="admin-paper-detail__button" @click="runPublishCheck">
           发布校验
         </button>
-        <button v-if="canPublishPaper()" data-testid="paper-publish" type="button" class="admin-paper-detail__button" @click="runPublish">
+        <button v-if="canPublishPaper()" data-testid="paper-publish" data-primary="true" type="button" class="admin-paper-detail__button" @click="runPublish">
           发布试卷
         </button>
-        <button v-if="canCopyPaper()" data-testid="paper-copy-version" type="button" class="admin-paper-detail__button" @click="runCopyVersion">
+        <button v-if="canCopyPaper()" data-testid="paper-copy-version" data-secondary="true" type="button" class="admin-paper-detail__button" @click="runCopyVersion">
           复制版本
         </button>
         <router-link class="admin-paper-detail__link" :to="{ name: 'admin-paper-list' }">返回试卷列表</router-link>
@@ -564,12 +572,18 @@ watch(() => [bankQuestionQuery.pageNo, bankQuestionQuery.pageSize], () => {
       <div v-if="pagedRules.length || showPendingRules" class="admin-paper-detail__table">
         <article v-for="(rule, pageIndex) in pagedRules" :key="`${rule.id}-${pageIndex}`" class="admin-paper-detail__row">
           <div class="admin-paper-detail__summary admin-page__list-main">
-            <strong>{{ rule.questionType }}</strong>
+            <strong>{{ questionTypeLabel(rule.questionType) }}</strong>
             <p>题库 {{ rule.sourceBankId }}</p>
           </div>
           <div class="admin-paper-detail__editor-field">
             <span>题型</span>
-            <input v-model="currentRules[pageIndex].questionType" :readonly="!canEditPaper()" />
+            <select v-model="currentRules[pageIndex].questionType" :disabled="!canEditPaper()">
+              <option value="single">单选题</option>
+              <option value="multiple">多选题</option>
+              <option value="judge">判断题</option>
+              <option value="text">填空题</option>
+              <option value="essay">问答题</option>
+            </select>
           </div>
           <div class="admin-paper-detail__editor-field">
             <span>来源题库</span>
@@ -598,12 +612,18 @@ watch(() => [bankQuestionQuery.pageNo, bankQuestionQuery.pageSize], () => {
           </header>
           <article v-for="(rule, pendingIndex) in pendingRules" :key="`${rule.id}-${pendingIndex}`" class="admin-paper-detail__row">
             <div class="admin-paper-detail__summary admin-page__list-main">
-              <strong>{{ rule.questionType }}</strong>
+              <strong>{{ questionTypeLabel(rule.questionType) }}</strong>
               <p>题库 {{ rule.sourceBankId }}</p>
             </div>
             <div class="admin-paper-detail__editor-field">
               <span>题型</span>
-              <input v-model="rule.questionType" :readonly="!canEditPaper()" />
+              <select v-model="rule.questionType" :disabled="!canEditPaper()">
+                <option value="single">单选题</option>
+                <option value="multiple">多选题</option>
+                <option value="judge">判断题</option>
+                <option value="text">填空题</option>
+                <option value="essay">问答题</option>
+              </select>
             </div>
             <div class="admin-paper-detail__editor-field">
               <span>来源题库</span>
@@ -667,7 +687,7 @@ watch(() => [bankQuestionQuery.pageNo, bankQuestionQuery.pageSize], () => {
                 :checked="selectedBankQuestionIds.includes(item.id)"
                 @change="toggleBankQuestion(item.id, ($event.target as HTMLInputElement).checked)"
               />
-              <span>{{ item.questionType }}</span>
+              <span>{{ questionTypeLabel(item.questionType) }}</span>
             </label>
             <div class="admin-page__list-main">
               <strong>{{ item.stem }}</strong>
@@ -682,7 +702,7 @@ watch(() => [bankQuestionQuery.pageNo, bankQuestionQuery.pageSize], () => {
       <div v-if="pagedQuestions.length || showPendingQuestions" class="admin-paper-detail__questions">
         <article v-for="(question, pageIndex) in pagedQuestions" :key="`${question.id ?? 'new'}-${pageIndex}`" class="admin-paper-detail__question-card">
           <div class="admin-paper-detail__summary admin-page__list-main">
-            <strong>{{ question.questionType }}</strong>
+            <strong>{{ questionTypeLabel(question.questionType) }}</strong>
             <p>{{ question.categoryName || '未分类' }}</p>
           </div>
           <div class="admin-paper-detail__question-grid">
@@ -734,7 +754,7 @@ watch(() => [bankQuestionQuery.pageNo, bankQuestionQuery.pageSize], () => {
           </header>
           <article v-for="(question, pendingIndex) in pendingQuestions" :key="`${question.id ?? 'new'}-${pendingIndex}`" class="admin-paper-detail__question-card">
             <div class="admin-paper-detail__summary admin-page__list-main">
-              <strong>{{ question.questionType }}</strong>
+              <strong>{{ questionTypeLabel(question.questionType) }}</strong>
               <p>{{ question.categoryName || '未分类' }}</p>
             </div>
             <div class="admin-paper-detail__question-grid">
