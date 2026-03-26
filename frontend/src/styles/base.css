@@ -165,7 +165,7 @@ body {
   justify-content: center;
   border-radius: 6px;
   background: var(--sidebar-hover-bg);
-  color: rgba(255, 255, 255, 0.92);
+  color: var(--sidebar-text-hover);
   font-size: 13px;
 }
 
@@ -728,11 +728,11 @@ button:disabled {
 }
 
 [class*='admin-'][class*='__success'] {
-  color: #67c23a !important;
+  color: var(--success) !important;
 }
 
 [class*='admin-'][class*='__error'] {
-  color: #f56c6c !important;
+  color: var(--danger) !important;
 }
 
 .admin-page {
@@ -1053,7 +1053,7 @@ button:disabled {
 }
 
 .feedback-panel__score {
-  color: #67c23a !important;
+  color: var(--success) !important;
 }
 
 .stream-panel[data-tone='answer'] {
