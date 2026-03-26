@@ -1,9 +1,11 @@
 <script setup lang="ts">
+type StatusValue = 'draft' | 'published' | 'active' | 'closed' | 'failed' | 'reviewing'
+
 defineProps<{
-  status: 'draft' | 'published' | 'active' | 'closed' | 'failed' | 'reviewing'
+  status: StatusValue
 }>()
 
-const labelMap: Record<string, string> = {
+const labelMap: Record<StatusValue, string> = {
   draft: '草稿',
   published: '已发布',
   active: '进行中',
