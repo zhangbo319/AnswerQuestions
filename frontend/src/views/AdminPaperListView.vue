@@ -59,6 +59,12 @@ async function goDetail(paperId: number) {
   await router.push({ name: 'admin-paper-detail', params: { paperId: String(paperId) } })
 }
 
+function paperPublishStatusToBadge(status: string): 'draft' | 'published' | 'closed' {
+  if (status === 'draft') return 'draft'
+  if (status === 'published') return 'published'
+  return 'closed'
+}
+
 onMounted(loadPapers)
 </script>
 
@@ -141,9 +147,7 @@ onMounted(loadPapers)
           <div><span>及格分</span><strong>{{ item.passScore }}</strong></div>
           <div><span>版本</span><strong>{{ item.versionNo }}</strong></div>
           <div><span>状态</span>
-            <AdminStatusBadge
-              :status="item.publishStatus === 'draft' ? 'draft' : item.publishStatus === 'published' ? 'published' : 'closed'"
-            />
+            <AdminStatusBadge :status="paperPublishStatusToBadge(item.publishStatus)" />
           </div>
         </article>
         <AdminPagination
