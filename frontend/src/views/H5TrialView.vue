@@ -64,7 +64,6 @@ const streamState = reactive({
 
 const stemDisplay = ref('')
 const optionDisplays = ref<string[]>([])
-const optionDone = ref<boolean[]>([])
 const answerDisplay = ref('')
 const analysisDisplay = ref('')
 const cursorDone = reactive({ stem: false, answer: false, analysis: false })
@@ -133,7 +132,6 @@ function applyQuestionMeta(data: QuestionMeta) {
   queue.flush()
   stemDisplay.value = ''
   optionDisplays.value = []
-  optionDone.value = []
   cursorDone.stem = false
   cursorDone.answer = false
   cursorDone.analysis = false
@@ -247,15 +245,11 @@ async function loadQuestion() {
       })
       question.value?.options.forEach((opt, i) => {
         optionDisplays.value.push('')
-        optionDone.value.push(false)
         queue.enqueue({
           text: opt.key + '  ' + opt.text,
           speedMs: TYPEWRITER_OPTION_SPEED,
           onChar: (c) => {
             optionDisplays.value[i] += c
-          },
-          onDone: () => {
-            optionDone.value[i] = true
           },
         })
       })
